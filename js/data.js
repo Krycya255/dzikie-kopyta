@@ -1,0 +1,154 @@
+// Narzędzia, katalog kosmetyków i profil gracza (zapisywany w przeglądarce).
+'use strict';
+
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr, r = Math.random) => arr[Math.floor(r() * arr.length)];
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+
+/** Generator liczb losowych z ziarnem: u każdego gracza daje te same wyniki. */
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hash2(x, y) {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function noise2(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi;
+  const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+  return lerp(lerp(hash2(xi, yi), hash2(xi + 1, yi), a), lerp(hash2(xi, yi + 1), hash2(xi + 1, yi + 1), a), b);
+}
+
+// ---------------------------------------------------------------------------
+// KOSMETYKI. rar: 0 = darmowe, 1 = zwykłe, 2 = rzadkie, 3 = epickie, 4 = legendarne.
+// Nowy przedmiot: dopisz go tutaj, a jego wygląd w horse.js (SKINS / HATS / TRAILS)
+// albo dźwięk w audio.js (HORNS). Automat sam zacznie go losować.
+// ---------------------------------------------------------------------------
+const RARITY = [
+  { name: 'Podstawowy', color: '#b9a68a' },
+  { name: 'Zwykły', color: '#7fa65a' },
+  { name: 'Rzadki', color: '#4d94c9' },
+  { name: 'Epicki', color: '#a765c9' },
+  { name: 'Legendarny', color: '#f0a92e' },
+];
+const CATALOG = {
+  skin: [
+    { id: 'plain', name: 'Gładka', rar: 0 },
+    { id: 'socks', name: 'Skarpetki', rar: 0 },
+    { id: 'patch', name: 'Łaciata', rar: 0 },
+    { id: 'dapple', name: 'Jabłkowita', rar: 1 },
+    { id: 'cow', name: 'Krowa', rar: 1 },
+    { id: 'zebra', name: 'Zebra', rar: 1 },
+    { id: 'tiger', name: 'Tygrys', rar: 2 },
+    { id: 'ice', name: 'Lodowa', rar: 2 },
+    { id: 'robot', name: 'Robokoń', rar: 2 },
+    { id: 'skeleton', name: 'Kościotrup', rar: 3 },
+    { id: 'neon', name: 'Neon', rar: 3 },
+    { id: 'lava', name: 'Lawa', rar: 3 },
+    { id: 'ghost', name: 'Duch', rar: 3 },
+    { id: 'gold', name: 'Szczere złoto', rar: 4 },
+    { id: 'galaxy', name: 'Galaktyka', rar: 4 },
+    { id: 'disco', name: 'Dyskoteka', rar: 4 },
+  ],
+  hat: [
+    { id: 'none', name: 'Bez nakrycia', rar: 0 },
+    { id: 'cowboy', name: 'Kowbojski', rar: 0 },
+    { id: 'party', name: 'Imprezowa czapka', rar: 1 },
+    { id: 'sombrero', name: 'Sombrero', rar: 1 },
+    { id: 'flower', name: 'Kwiatek', rar: 1 },
+    { id: 'tophat', name: 'Cylinder', rar: 2 },
+    { id: 'viking', name: 'Hełm wikinga', rar: 2 },
+    { id: 'mug', name: 'Kufel piwa', rar: 2 },
+    { id: 'unicorn', name: 'Róg jednorożca', rar: 3 },
+    { id: 'devil', name: 'Diabelskie rogi', rar: 3 },
+    { id: 'ufo', name: 'Mini UFO', rar: 4 },
+    { id: 'crown', name: 'Korona', rar: 4 },
+  ],
+  fx: [
+    { id: 'dust', name: 'Kurz', rar: 0 },
+    { id: 'leaves', name: 'Siano', rar: 1 },
+    { id: 'hearts', name: 'Różowy pył', rar: 1 },
+    { id: 'bubbles', name: 'Piwne bąbelki', rar: 2 },
+    { id: 'snow', name: 'Śnieżyca', rar: 2 },
+    { id: 'toxic', name: 'Toksyny', rar: 2 },
+    { id: 'fire', name: 'Ogień', rar: 3 },
+    { id: 'volt', name: 'Błyskawice', rar: 3 },
+    { id: 'cash', name: 'Deszcz złota', rar: 4 },
+    { id: 'rainbow', name: 'Tęcza', rar: 4 },
+  ],
+  horn: [
+    { id: 'neigh', name: 'Rżenie', rar: 0 },
+    { id: 'duck', name: 'Kaczka', rar: 1 },
+    { id: 'whistle', name: 'Gwizd rewolwerowca', rar: 2 },
+    { id: 'bugle', name: 'Trąbka kawalerii', rar: 3 },
+    { id: 'train', name: 'Parowóz', rar: 4 },
+  ],
+};
+const CAT_NAMES = { skin: 'Skóra', hat: 'Nakrycie głowy', fx: 'Efekt spod kopyt', horn: 'Klakson' };
+const findItem = (cat, id) => CATALOG[cat].find(i => i.id === id);
+
+const DEFAULT_LOOK = {
+  coat: '#9a5a2c', mane: '#2d1a10', saddle: '#a8322a', rider: '#2f6f8f',
+  skin: 'plain', hat: 'none', fx: 'dust', horn: 'neigh', fat: 1, leg: 1, head: 1,
+};
+
+/** Czyści wygląd, także ten przysłany przez sieć, żeby zły wpis nie zepsuł gry. */
+function cleanLook(l) {
+  const o = { ...DEFAULT_LOOK };
+  if (!l || typeof l !== 'object') return o;
+  for (const k of ['coat', 'mane', 'saddle', 'rider']) if (/^#[0-9a-f]{6}$/i.test(l[k])) o[k] = l[k];
+  for (const k of ['skin', 'hat', 'fx', 'horn']) if (findItem(k, l[k])) o[k] = l[k];
+  if (isNum(l.fat)) o.fat = clamp(l.fat, 0.7, 1.7);
+  if (isNum(l.leg)) o.leg = clamp(l.leg, 0.6, 1.5);
+  if (isNum(l.head)) o.head = clamp(l.head, 0.7, 1.9);
+  return o;
+}
+const cleanName = n => (String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14)) || 'Kowboj';
+
+function randomLook() {
+  const coats = ['#9a5a2c', '#5b3420', '#c98f4e', '#e8dcc6', '#2b2422', '#8d8a86', '#b5482a', '#d9b27a'];
+  const cols = ['#a8322a', '#2f6f8f', '#d9a02b', '#4d7a3a', '#6b3f7d', '#e6e0d2', '#22252b'];
+  return cleanLook({
+    coat: pick(coats), mane: pick(['#2d1a10', '#e8dcc6', '#120d0b', '#7a4a22']), saddle: pick(cols), rider: pick(cols),
+    skin: pick(['plain', 'plain', 'socks', 'patch', 'dapple', 'cow', 'zebra', 'tiger', 'skeleton']),
+    hat: pick(CATALOG.hat).id, fx: pick(['dust', 'dust', 'leaves', 'bubbles', 'fire']), horn: 'neigh',
+    fat: rand(0.85, 1.4), leg: rand(0.8, 1.2), head: rand(0.85, 1.4),
+  });
+}
+
+const Profile = {
+  key: 'dzikie-kopyta-v1',
+  name: '', coins: 500, look: { ...DEFAULT_LOOK }, own: { skin: [], hat: [], fx: [], horn: [] },
+  spins: 0, dry: 0, races: 0, wins: 0, sound: true, quality: 'high',
+  load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(this.key) || '{}');
+      if (d.name) this.name = cleanName(d.name);
+      for (const k of ['coins', 'spins', 'dry', 'races', 'wins']) if (isNum(d[k])) this[k] = Math.max(0, Math.floor(d[k]));
+      for (const c in this.own) if (Array.isArray(d.own?.[c])) this.own[c] = d.own[c].filter(id => findItem(c, id));
+      this.look = cleanLook(d.look);
+      if (typeof d.sound === 'boolean') this.sound = d.sound;
+      if (d.quality === 'low') this.quality = 'low';
+    } catch { /* uszkodzony zapis: startujemy od nowa */ }
+    if (!this.name) this.name = 'Kowboj' + Math.floor(rand(10, 99));
+  },
+  save() {
+    const { name, coins, look, own, spins, dry, races, wins, sound, quality } = this;
+    try { localStorage.setItem(this.key, JSON.stringify({ name, coins, look, own, spins, dry, races, wins, sound, quality })); } catch { /* tryb prywatny */ }
+  },
+  has(cat, id) { return findItem(cat, id)?.rar === 0 || this.own[cat].includes(id); },
+};
+Profile.load();

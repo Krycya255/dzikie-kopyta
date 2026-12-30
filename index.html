@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dzikie Kopyta</title>
+<meta name="description" content="Chaotyczne wyścigi koni na Dzikim Zachodzie. Do 8 graczy, w przeglądarce.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐴</text></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Zilla+Slab:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="top" class="menuonly">
+  <div class="purse"><i class="coin"></i><b id="coins">0</b></div>
+  <button id="btnSound" class="small"></button>
+  <button id="btnQuality" class="small"></button>
+</div>
+
+<main id="panel" class="menuonly">
+  <section id="s-main">
+    <h1>Dzikie<br>Kopyta</h1>
+    <p class="lead">Chaotyczne wyścigi koni na Dzikim Zachodzie, do 8 graczy.</p>
+    <label class="field">Twoja ksywa <input id="name" maxlength="14" autocomplete="off" spellcheck="false"></label>
+    <button id="btnHost" class="big">Załóż pokój</button>
+    <div class="row"><input id="code" maxlength="5" placeholder="KOD POKOJU" autocomplete="off" spellcheck="false" aria-label="Kod pokoju"><button id="btnJoin">Dołącz</button></div>
+    <button id="btnSolo">Graj solo z botami</button>
+    <div class="row"><button data-go="stable">Stajnia</button><button data-go="slots">Kasyno</button><button data-go="help">Sterowanie</button></div>
+    <p id="msg" role="status"></p>
+  </section>
+
+  <section id="s-lobby" hidden>
+    <h2 id="lobbyTitle">Pokój</h2>
+    <div id="invite"><span id="roomCode"></span><button id="btnCopy" class="small">Kopiuj link dla kolegów</button></div>
+    <ul id="players"></ul>
+    <fieldset id="settings">
+      <legend>Mapa</legend><div id="maps"></div>
+      <div class="opts">
+        <label>Okrążenia <select id="optLaps"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+        <label>Chaos <select id="optChaos"><option value="off">Wyłączony</option><option value="low">Rzadko</option><option value="mid" selected>Często</option><option value="high">Totalny</option></select></label>
+        <label>Boty <select id="optBots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option selected>7</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="optTest"> Tryb testowy: klawisze 1-8 wywołują zdarzenia</label>
+    </fieldset>
+    <button id="btnStart" class="big">Start wyścigu</button>
+    <p id="waitHost">Gospodarz wybiera mapę i startuje wyścig.</p>
+    <div class="row"><button data-go="stable">Stajnia</button><button data-go="slots">Kasyno</button><button id="btnLeave">Wyjdź</button></div>
+  </section>
+
+  <section id="s-stable" hidden>
+    <h2>Stajnia</h2>
+    <div id="tabs" role="tablist"></div>
+    <div id="tabBody"></div>
+    <div class="row"><button id="btnRandom">Losuj wygląd</button><button data-back>Gotowe</button></div>
+  </section>
+
+  <section id="s-slots" hidden>
+    <h2>Kasyno „Pod Kopytem”</h2>
+    <div id="machine"><div class="reel"><div></div></div><div class="reel"><div></div></div><div class="reel"><div></div></div></div>
+    <div id="win" role="status"></div>
+    <button id="btnSpin" class="big">Zakręć za 100 <i class="coin"></i></button>
+    <details><summary>Szanse i wygrane</summary><table id="odds"></table><p>Monety zdobywasz tylko w wyścigach. Nie da się ich kupić ani wymienić na pieniądze. Po 6 zakręceniach bez przedmiotu następne na pewno da co najmniej rzadki.</p></details>
+    <button data-back>Wróć</button>
+  </section>
+
+  <section id="s-help" hidden>
+    <h2>Sterowanie</h2>
+    <dl id="keys">
+      <dt>W S A D / strzałki</dt><dd>Jazda i skręcanie</dd>
+      <dt>Spacja</dt><dd>Skok. Przytrzymaj w zakręcie, żeby driftować. Po puszczeniu dostaniesz turbo.</dd>
+      <dt>E / Enter</dt><dd>Użyj przedmiotu</dd>
+      <dt>H</dt><dd>Klakson</dd>
+      <dt>Q</dt><dd>Spójrz za siebie</dd>
+      <dt>M / Esc</dt><dd>Dźwięk / pauza</dd>
+      <dt>Pad</dt><dd>Lewa gałka, A gaz, B hamulec, X przedmiot, RB skok</dd>
+    </dl>
+    <h3>Przedmioty</h3><ul id="itemList"></ul>
+    <h3>Zdarzenia</h3><ul id="eventList"></ul>
+    <button data-back>Wróć</button>
+  </section>
+</main>
+
+<div id="hud" hidden>
+  <div id="hPlace"><b></b><span></span></div>
+  <div id="hInfo"><div id="hLap"></div><div id="hTime"></div><div id="hCoins"><i class="coin"></i><b></b></div></div>
+  <ol id="hBoard"></ol>
+  <div id="hItem"><span></span><small>E</small></div>
+  <canvas id="hMap" width="200" height="200"></canvas>
+  <div id="hEvent"><i></i><div><b></b><span></span></div></div>
+  <div id="hChips"></div>
+  <div id="hCount"></div>
+  <div id="hPrompt"></div>
+  <div id="hWrong">Zła droga!</div>
+  <div id="hToasts"></div>
+  <div id="hLoad">Siodłamy konie…</div>
+</div>
+
+<div id="overlay" hidden><div id="box"></div></div>
+
+<!-- Biblioteki w stałych wersjach, z kontrolą integralności -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js" integrity="sha384-Lwojr+0fOVR25P8bdL6E0T2dv0q0ZT4Yy2Ia1dGOz6b5jLSzWZkdqlw0cKTQYKzT" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script src="js/data.js"></script>
+<script src="js/net.js"></script>
+<script src="js/build.js"></script>
+<script src="js/horse.js"></script>
+<script src="js/track.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/events.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
