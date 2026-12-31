@@ -8,19 +8,19 @@ const MAPS = [
     id: 'kanion', name: 'Kanion Sępa', desc: 'Czerwone skały, długie łuki i hopki', seed: 11, hw: 8.5,
     pts: [[0, -150, 0], [70, -160, 0], [140, -130, 3], [165, -60, 8], [115, -5, 12], [120, 60, 9], [170, 110, 4], [130, 172, 0], [50, 165, 0], [5, 105, 4], [-45, 85, 8], [-90, 130, 12], [-155, 120, 9], [-175, 50, 4], [-125, 0, 1], [-135, -70, 0], [-80, -130, 0]],
     sky: ['#3f86c9', '#f6d9a8'], fog: ['#eec796', 130, 470], ground: ['#cf7f45', '#b9653a', '#dd9458'], road: ['#e8bb82', '#dfae74', '#efc794'],
-    sun: ['#fff0d0', 3.1, [90, 130, 60]], hemi: ['#cfe4ff', '#c17a48', 1.9], hill: 20, night: false,
+    sun: ['#ffe2b0', 4.6, [100, 74, 66]], hemi: ['#cfe4ff', '#c17a48', 0.35], look: { tint: [1.03, 1, 0.94], sat: 0.86, expo: 0.82, rays: 0.5 }, hill: 20, night: false,
   },
   {
     id: 'miasto', name: 'Miasteczko Dwa Kopyta', desc: 'Główna ulica z saloonem o zachodzie słońca', seed: 23, hw: 8.5,
     pts: [[0, -100, 0], [80, -100, 0], [150, -90, 0], [185, -30, 3], [140, 22, 6], [72, 8, 7], [15, 40, 5], [40, 102, 2], [112, 112, 0], [135, 172, 0], [60, 205, 3], [-30, 185, 7], [-75, 122, 9], [-60, 50, 7], [-112, 8, 4], [-182, 20, 2], [-215, -42, 0], [-160, -100, 0], [-80, -100, 0]],
     sky: ['#4b3a78', '#ff9d57'], fog: ['#e58d5c', 120, 440], ground: ['#b8894f', '#a5763f', '#c79a5e'], road: ['#d9b27c', '#cda36c', '#e2bf8d'],
-    sun: ['#ffb36b', 3.0, [-120, 60, -40]], hemi: ['#d6a8c8', '#8a5a3a', 1.9], hill: 12, night: false,
+    sun: ['#ff9a4d', 5, [-120, 38, -46]], hemi: ['#d6a8c8', '#8a5a3a', 0.4], look: { tint: [1.05, 0.98, 0.92], sat: 0.88, expo: 0.88, rays: 0.8 }, hill: 12, night: false,
   },
   {
     id: 'cmentarz', name: 'Nocny Cmentarz', desc: 'Księżyc, nagrobki, latarnie i stara kopalnia', seed: 37, hw: 8,
     pts: [[0, -172, 0], [88, -162, 2], [125, -92, 6], [68, -45, 9], [78, 18, 6], [150, 22, 2], [192, 82, 0], [140, 142, 0], [60, 112, 4], [0, 142, 8], [-60, 192, 10], [-130, 162, 7], [-122, 92, 3], [-60, 50, 0], [-68, -10, 0], [-140, -20, 4], [-182, -80, 7], [-130, -142, 4], [-60, -135, 0]],
-    sky: ['#0b1030', '#3a3f7a'], fog: ['#23284f', 70, 330], ground: ['#4a5470', '#3f4862', '#566182'], road: ['#8d86a0', '#7f7893', '#9b94ad'],
-    sun: ['#b9c8ff', 1.9, [60, 120, -70]], hemi: ['#7f8fe0', '#3a3350', 2.1], hill: 16, night: true,
+    sky: ['#0b1030', '#3a3f7a'], fog: ['#23284f', 70, 330], ground: ['#484d54', '#3b4046', '#585e60'], road: ['#75706e', '#67625f', '#868079'],
+    sun: ['#a9bcff', 2.6, [70, 62, -80]], hemi: ['#7f8fe0', '#3a3350', 0.9], look: { tint: [0.92, 1, 1.1], sat: 0.8, expo: 1.15, rays: 0.6 }, hill: 16, night: true,
   },
 ];
 
@@ -63,10 +63,11 @@ class Track {
   slope(s) { return (this.at(s + 2).y - this.at(s - 2).y) / 4; }
 
   /** Pas geometrii wzdłuż toru: cols = [[lat, dy], ...], color(j, i) => hex */
-  ribbon(cols, color, i0 = 0, i1 = this.closed ? this.n : this.cnt - 1) {
+  ribbon(cols, color, i0 = 0, i1 = this.closed ? this.n : this.cnt - 1, soft = false) {
     const g = new GB(), P = (i, j) => { const k = this.idx(i), [lat, dy] = cols[j]; return [this.x[k] + this.tz[k] * lat, this.y[k] + dy, this.z[k] - this.tx[k] * lat]; };
     for (let i = i0; i < i1; i++) for (let j = 0; j < cols.length - 1; j++) {
       const a = P(i, j), b = P(i, j + 1), c = P(i + 1, j + 1), d = P(i + 1, j);
+      if (soft) { const A = color(j, i, a), B = color(j + 1, i, b), C = color(j + 1, i + 1, c), D = color(j, i + 1, d); g.triC(a, d, b, A, D, B); g.triC(b, d, c, B, D, C); continue; }
       g.tri(a, d, b, color(j, i * 2)); g.tri(b, d, c, color(j, i * 2 + 1));
     }
     return g;
@@ -78,6 +79,8 @@ class World {
     const m = this.map = MAPS.find(k => k.id === mapId) || MAPS[0];
     this.scene = new THREE.Scene(); this.r = rng(m.seed); this.high = quality !== 'low'; this.anim = [];
     const T = this.track = new Track(m.pts, { hw: m.hw });
+    this.look = mkLook({ ...m.look, tint: new THREE.Vector3(...m.look.tint), sun: new THREE.Vector3(...m.sun[2]).normalize() }); this.blood = 0;
+    this.fogBlood = { color: new THREE.Color('#3a0d0c'), near: 40, far: 330 };
     this.fogMain = { color: new THREE.Color(m.fog[0]), near: m.fog[1], far: m.fog[2] };
     this.fogHell = { color: new THREE.Color('#5a0f08'), near: 15, far: 130 };
     this.scene.fog = new THREE.Fog(this.fogMain.color.clone(), m.fog[1], m.fog[2]);
@@ -92,28 +95,13 @@ class World {
     this.parts = new Particles(this.high ? 1100 : 500); this.scene.add(this.parts.mesh);
     this._sky(); this._terrain(); this._road(); this._pickups();
     this._common(); this['_' + m.id](); this._hell();
-    this.shake = 0; this.flashes = [];
+    this.shake = 0; this.flashes = []; this.lamp = new THREE.PointLight('#ff6a2a', 0, 60, 1.6); this.scene.add(this.lamp);
   }
 
   _sky() {
-    const m = this.map, g = new THREE.SphereGeometry(900, 16, 12), a = new THREE.Color(m.sky[0]), b = new THREE.Color(m.sky[1]), f = new THREE.Color(m.fog[0]), c = [], p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 900; const k = y < 0.02 ? f : y < 0.25 ? f.clone().lerp(b, y / 0.25) : b.clone().lerp(a, Math.min(1, (y - 0.25) / 0.5)); c.push(k.r, k.g, k.b); }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    this.sky = new THREE.Group(); this.sky.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(m.night ? 46 : 60, 14), new THREE.MeshBasicMaterial({ color: m.night ? '#f2efd8' : '#fff1c4', fog: false }));
-    disc.position.set(m.sun[2][0], m.night ? 60 : 45, m.sun[2][2]).normalize().multiplyScalar(820); disc.lookAt(0, 0, 0); this.sky.add(disc);
-    if (m.night) {
-      const pts = []; for (let i = 0; i < 420; i++) { const t = this.r() * TAU, e = 0.12 + this.r() * 1.3; pts.push(Math.cos(t) * Math.cos(e) * 850, Math.sin(e) * 850, Math.sin(t) * Math.cos(e) * 850); }
-      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      this.sky.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffffff', size: 2.4, sizeAttenuation: false, fog: false })));
-    } else {
-      const g2 = new GB(); for (let i = 0; i < 16; i++) { const t = this.r() * TAU, R = 560, y = 130 + this.r() * 130; for (let k = 0; k < 4; k++) g2.ico(24, '#fff6e6', Math.cos(t) * R + k * 26 - 40, y + this.r() * 8, Math.sin(t) * R + this.r() * 20, [1.5, 0.45, 1]); }
-      this.sky.add(new THREE.Mesh(g2.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.75 })));
-    }
-    this.sky.children.forEach((o, i) => { o.renderOrder = -10 + i; o.frustumCulled = false; });
-    this.scene.add(this.sky);
+    const m = this.map; this.sky = skyMesh(m.sky[0], m.sky[1], m.fog[0], this.sunDir, { night: m.night, sun: m.sun[0], clouds: m.night ? 0.5 : 0.58 });
+    this.env = skyEnvironment(this.sky, m.ground[0]); this.scene.environment = this.env.texture; this.scene.add(this.sky);
   }
-
   height(x, z) {
     const m = this.map, T = this.track, [d, i] = T.dist(x, z), hw = T.hw;
     const k = smooth(hw + 13, hw + 60, d), n = noise2(x * 0.018 + m.seed, z * 0.018) * m.hill + noise2(x * 0.06, z * 0.06 + m.seed) * m.hill * 0.25;
@@ -122,22 +110,23 @@ class World {
   _terrain() {
     const N = this.high ? 110 : 80, S = 640, g = new GB(), H = [], m = this.map, st = S / N;
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) H.push(this.height(i * st - S / 2, j * st - S / 2));
-    const P = (i, j) => [i * st - S / 2, H[j * (N + 1) + i], j * st - S / 2];
+    const P = (i, j) => [i * st - S / 2, H[j * (N + 1) + i], j * st - S / 2], K = [], hAt = (i, j) => H[clamp(j, 0, N) * (N + 1) + clamp(i, 0, N)];
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const sl = Math.hypot(hAt(i + 1, j) - hAt(i - 1, j), hAt(i, j + 1) - hAt(i, j - 1)) / (2 * st), n = noise2(i * 0.23 + 7, j * 0.23); K.push(mixHex(mixHex(m.ground[1], m.ground[2], n), shade(m.ground[1], -0.45), smooth(0.35, 0.95, sl))); }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1);
-      g.tri(a, d, b, m.ground[Math.floor(hash2(i, j) * 3)]); g.tri(b, d, c, m.ground[Math.floor(hash2(i + 500, j) * 3)]);
-    }
-    const t = g.mesh(); t.castShadow = false; this.scene.add(t);
-    const sk = new THREE.Mesh(new THREE.CircleGeometry(900, 20), new THREE.MeshLambertMaterial({ color: m.ground[0] })); sk.rotation.x = -Math.PI / 2; sk.position.y = -3; this.scene.add(sk);
+      const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1), q = j * (N + 1) + i, A = K[q], B = K[q + 1], C = K[q + N + 2], D = K[q + N + 1];
+      g.triC(a, d, b, A, D, B); g.triC(b, d, c, B, D, C);
+    }    const t = g.mesh(MAT, 3); t.castShadow = false; this.scene.add(t);
+    const sk = new THREE.Mesh(new THREE.CircleGeometry(900, 20), new THREE.MeshStandardMaterial({ color: m.ground[1], roughness: 1 })); sk.rotation.x = -Math.PI / 2; sk.position.y = -3; this.scene.add(sk);
   }
   _road() {
     const T = this.track, m = this.map, w = T.hw;
-    const cols = [[-w - 14, -4], [-w - 9, -0.02], [-w, 0], [-w * 0.4, 0.02], [w * 0.4, 0.02], [w, 0], [w + 9, -0.02], [w + 14, -4]];
-    const g = T.ribbon(cols, (j, i) => { const h = hash2(i, j + 40); return j < 2 || j > 4 ? m.ground[Math.floor(h * 3)] : m.road[Math.floor(h * 3)]; });
-    // krawężniki z kamieni wtopione w brzeg drogi
-    for (let i = 0; i < T.n; i += 1) for (const s of [-1, 1]) { const p = T.at(i * T.ds + hash2(i, s) * 1.5, s * (w + hash2(s, i) * 0.4)); g.ico(0.28 + hash2(i, s + 9) * 0.25, shade(m.ground[1], hash2(i, 3) * 0.35), p.x, p.y, p.z, [1.3, 0.55, 1.1]); }
-    const r = g.mesh(); r.castShadow = false; this.scene.add(r);
-
+    const cols = [[-w - 14, -4], [-w - 9, -0.04], [-w - 5, 0.05], [-w - 1.5, 0.06]]; for (let k = -4; k <= 4; k++) cols.push([k / 4 * w, -0.05 * Math.cos(k / 4 * Math.PI)]); cols.push([w + 1.5, 0.06], [w + 5, 0.05], [w + 9, -0.04], [w + 14, -4]);
+    const g = T.ribbon(cols, (j, i, p) => { const n = noise2(p[0] * 0.21, p[2] * 0.21), n2 = noise2(p[0] * 0.05 + 40, p[2] * 0.05), l = Math.abs(cols[j][0]), gr = mixHex(m.ground[1], m.ground[2], n); if (l > w + 1) return gr; const rd = mixHex(m.road[1], m.road[2], n * 0.7 + n2 * 0.4), rut = Math.exp(-((l - w * 0.42) ** 2) * 0.5) * 0.2; return mixHex(shade(rd, -rut - n2 * 0.12), gr, smooth(w - 2.2, w + 1, l + (n - 0.5) * 3) * 0.85); }, 0, T.n, true);
+    const r = g.mesh(MAT, 1.2); r.castShadow = false; this.scene.add(r);
+    for (let v = 0; v < 3; v++) { const k = new GB(); k.rock(0.55, (x, y) => shade(m.ground[1], y > 0.1 ? 0.1 : -0.28), 0, 0, 0, [1.3, 0.7, 1.1], v + 3, 1); const L = []; for (let i = v; i < T.n; i += this.high ? 3 : 6) for (const s of [-1, 1]) { const p = T.at(i * T.ds + hash2(i, s) * 1.5, s * (w + 0.3 + hash2(s, i) * 1.1)); L.push({ x: p.x, y: p.y, z: p.z, ry: hash2(i, 4) * 6, s: 0.22 + hash2(i, s + 9) ** 2 * 0.65 }); } this.inst(k.geo(0.9), L); }
+    // kępy trawy
+    const bl = new GB(), gc = m.night ? ['#39465a', '#4d5a74'] : ['#8d8340', '#b7a55a']; for (let k = 0; k < 9; k++) { const a = k * 2.4, R = 0.1 + hash2(k, 1) * 0.28, h = 0.45 + hash2(k, 2) * 0.55, x = Math.cos(a) * R, z = Math.sin(a) * R, u = [Math.cos(a + 1.5) * 0.045, Math.sin(a + 1.5) * 0.045], tip = [x + Math.cos(a) * h * 0.45, h, z + Math.sin(a) * h * 0.45], d = shade(gc[0], -0.5); bl.triC([x - u[0], 0, z - u[1]], [x + u[0], 0, z + u[1]], tip, d, d, gc[1]); bl.triC([x + u[0], 0, z + u[1]], [x - u[0], 0, z - u[1]], tip, d, d, gc[1]); }
+    this.inst(bl.geo(), this.scatter(this.high ? 2600 : 500, 0.4, 42, 0.7, 1.9).map(p => ({ ...p, y: p.y + 0.3 })), MAT, false);
     const f = new GB(), wood = m.night ? '#4a4458' : '#8a5a33';
     f.box(0.26, 1.5, 0.26, wood, 0, 0.6, 0); f.box(0.12, 0.2, 5.9, shade(wood, 0.12), 0, 1.05, 2.9, 0.02); f.box(0.12, 0.2, 5.9, shade(wood, 0.05), 0, 0.55, 2.9, -0.02);
     const L = []; for (let s = 0; s < T.len - 3; s += 5.8) for (const d of [-1, 1]) { const a = T.at(s, d * (w + 8.2)), b = T.at(s + 5.8, d * (w + 8.2)); L.push({ x: a.x, y: a.y, z: a.z, ry: Math.atan2(b.x - a.x, b.z - a.z), sz: Math.hypot(b.x - a.x, b.z - a.z) / 5.8 }); }
@@ -173,7 +162,7 @@ class World {
 
   _pickups() {
     const T = this.track, r = this.r;
-    this.crates = []; this.coins = []; this.pads = []; T.ramps = [];
+    this.crates = []; this.coins = []; this.pads = []; this.rings = []; this.rails = []; this.fx = []; T.ramps = [];
     const g = new GB(); g.box(1.5, 1.5, 1.5, '#b9792f', 0, 0, 0); for (const a of [-0.7, 0.7]) for (const b of [-0.7, 0.7]) { g.box(0.22, 1.62, 0.22, '#6e4218', a, 0, b); g.box(1.62, 0.22, 0.22, '#6e4218', 0, a, b); g.box(0.22, 0.22, 1.62, '#6e4218', a, b, 0); }
     const cg = g.geo(), q = new THREE.PlaneGeometry(1.1, 1.1);
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.font = '56px "Alfa Slab One", Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff2c2'; x.fillText('?', 32, 36);
@@ -188,8 +177,10 @@ class World {
     const pg = new GB(); pg.box(4.4, 0.06, 4.6, '#6b2f16', 0, 0.05, 0); for (let k = 0; k < 3; k++) for (const s of [-1, 1]) pg.box(1.9, 0.06, 0.6, k % 2 ? '#ffd23f' : '#ff8a1f', s * 0.72, 0.1, -1.3 + k * 1.4, 0, s * 0.7);
     const pgeo = pg.geo();
     for (const f of [0.15, 0.39, 0.62, 0.86]) { const lat = (r() - 0.5) * T.hw, s = f * T.len, p = T.at(s, lat), o = new THREE.Mesh(pgeo, GLOW); o.position.set(p.x, p.y + 0.02, p.z); o.rotation.y = p.h; this.scene.add(o); this.pads.push({ s, lat, x: p.x, y: p.y, z: p.z }); }
-    for (const f of [0.24, 0.7]) {
-      const s = f * T.len, R = { s, len: 7, lat: (r() - 0.5) * 5, w: 3.6, h: 1.9 }; T.ramps.push(R);
+    const rail = new GB(), wd = this.map.night ? '#5a5068' : '#7d5230'; for (const [f, k] of [[0.42, -0.5], [0.84, 0.5], [0.6, 0.62]]) { const s0 = f * T.len, len = 38, lat = k * T.hw; this.rails.push({ s: s0, len, lat }); for (let d = 0; d < len; d += 1.9) { const a = T.at(s0 + d, lat), b = T.at(s0 + d + 1.9, lat), ry = Math.atan2(b.x - a.x, b.z - a.z), L = Math.hypot(b.x - a.x, b.z - a.z); rail.box(0.16, 0.12, L + 0.06, '#aab2b8', (a.x + b.x) / 2, (a.y + b.y) / 2 + 1.12, (a.z + b.z) / 2, -Math.atan2(b.y - a.y, L), ry, 0); if (d % 3.8 < 0.1) rail.box(0.2, 1.1, 0.2, wd, a.x, a.y + 0.55, a.z, 0, ry); } } this.scene.add(rail.mesh(METAL));
+    const hoop = new THREE.TorusGeometry(2.3, 0.14, 8, 28), hm = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.7, 0.35) }); this.hoop = (s, lat, y) => { const p = T.at(s, lat), o = new THREE.Mesh(hoop, hm); o.position.set(p.x, p.y + y, p.z); o.rotation.y = p.h; this.scene.add(o); this.rings.push({ x: p.x, y: p.y + y, z: p.z }); };
+    for (const f of [0.24, 0.47, 0.7]) {
+      const s = f * T.len, R = { s, len: 7, lat: (r() - 0.5) * 5, w: 3.6, h: 1.9 }; T.ramps.push(R); this.hoop(s + 20, R.lat, 5.1); this.hoop(s + 38, R.lat, 4.2);
       const p = T.at(s, R.lat), g2 = new GB(), a = Math.atan2(R.h, R.len);
       for (let k = 0; k < 7; k++) g2.box(R.w * 2, 0.22, 0.95, k % 2 ? '#a5682f' : '#bb7a3b', 0, R.h * (k + 0.5) / 7 - 0.1, k + 0.5, -a);
       for (const sd of [-1, 1]) { g2.box(0.3, R.h, 0.3, '#5f3a1a', sd * (R.w - 0.3), R.h / 2 - 0.2, R.len - 0.4); g2.box(0.25, 0.35, 7.2, '#e2533a', sd * R.w, R.h / 2, 3.5, -a); }
@@ -201,35 +192,39 @@ class World {
     const night = this.map.night, r = this.r;
     // kaktusy, kamienie, krzaki
     if (!night) {
-      const c = new GB(), gr = '#4f8a48', g2 = '#5d9c52'; c.cyl(0.42, 0.5, 4.2, 7, (x, y) => (y > 0.4 ? g2 : gr), 0, 2, 0); c.ico(0.42, g2, 0, 4.1, 0);
+      const c = new GB(), gr = '#4f8a48', g2 = '#5d9c52'; c.cyl(0.42, 0.5, 4.2, 14, (x, y) => (y > 0.4 ? g2 : gr), 0, 2, 0); c.ico(0.42, g2, 0, 4.1, 0);
       for (const [s, y, h] of [[1, 1.7, 1.5], [-1, 2.3, 1.1]]) { c.cyl(0.24, 0.24, 1, 6, gr, s * 0.8, y, 0, 0, 0, Math.PI / 2); c.cyl(0.24, 0.26, h, 6, g2, s * 1.25, y + h / 2 - 0.1, 0); c.ico(0.24, g2, s * 1.25, y + h - 0.1, 0); }
-      this.inst(c.geo(), this.scatter(130, 10, 75, 0.7, 1.5));
+      this.inst(c.geo(1.1), this.scatter(130, 10, 75, 0.7, 1.5));
       const b = new GB(); for (let i = 0; i < 5; i++) b.cone(0.3, 1.1, 4, i % 2 ? '#a89a4a' : '#8f8a3e', Math.cos(i * 1.3) * 0.35, 0.4, Math.sin(i * 1.3) * 0.35, Math.sin(i) * 0.5, 0, Math.cos(i) * 0.5);
       this.inst(b.geo(), this.scatter(150, 9.2, 45, 0.7, 1.4), MAT, false);
     }
-    const k = new GB(), rc = this.map.ground[1]; k.ico(1.2, (x, y) => shade(rc, y > 0.3 ? 0.18 : -0.12), 0, 0.5, 0, [1.2, 0.8, 1]); k.ico(0.7, shade(rc, 0.05), 1.2, 0.3, 0.4);
-    this.inst(k.geo(), this.scatter(110, 10, 80, 0.6, 2.4));
+    const k = new GB(), rc = this.map.ground[1]; k.rock(1.35, (x, y) => shade(rc, y > 0.5 ? 0.1 : -0.25), 0, 0.5, 0, [1.2, 0.85, 1], 2); k.rock(0.75, shade(rc, -0.1), 1.3, 0.25, 0.4, [1, 0.8, 1], 5);
+    this.inst(k.geo(0.8), this.scatter(110, 10, 80, 0.6, 2.4));
     // toczące się krzaki i sępy (albo nietoperze)
     const tw = new GB(); for (let i = 0; i < 5; i++) tw.add(new THREE.TorusGeometry(0.7, 0.07, 3, 7), night ? '#5a5470' : '#a07a42', M(0, 0, 0, i * 0.7, i * 1.1, 0)); const tg = tw.geo();
     for (let i = 0; i < 7; i++) { const o = new THREE.Mesh(tg, MAT), s0 = r() * this.track.len, v = 3 + r() * 3, ph = r() * 9; this.scene.add(o); this.anim.push(t => { const q = this.track.at(s0, Math.sin(t * v * 0.05 + ph) * (this.track.hw + 6)); o.position.set(q.x, q.y + 0.7 + Math.abs(Math.sin(t * 2.4 + ph)) * 0.7, q.z); o.rotation.set(t * 2, 0, t * 3); }); }
     for (let i = 0; i < 6; i++) { const o = new THREE.Group(), w = []; for (const s of [-1, 1]) { const q = new GB(); q.box(2.2, 0.08, 0.8, '#1d1717', s * 1.1, 0, 0); const m = q.mesh(); m.castShadow = false; o.add(m); w.push([m, s]); } const q = new GB(); q.box(0.5, 0.35, 1.6, '#241c1c', 0, 0, 0); q.box(0.2, 0.2, 0.4, '#c9584a', 0, 0.05, 0.9); o.add(q.mesh()); this.scene.add(o); const cx = (r() - 0.5) * 260, cz = (r() - 0.5) * 260, R = 20 + r() * 25, y = 34 + r() * 18, ph = r() * 6; this.anim.push(t => { const a = t * 0.25 + ph; o.position.set(cx + Math.cos(a) * R, y, cz + Math.sin(a) * R); o.rotation.set(0, -a, 0.3, 'YXZ'); for (const [m, s] of w) m.rotation.z = Math.sin(t * 3 + ph) * 0.35 * s; }); }
   }
 
+  /** Skalny ostaniec z warstwami i pęknięciami. */
+  butte(g, x, y, z, R, H, cols, seed) {
+    const seg = this.high ? 30 : 16, rows = this.high ? 18 : 10, V = [], C = [];
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= seg; i++) { const v = j / rows, a = (i % seg) / seg * TAU, cx = Math.cos(a), cz = Math.sin(a), ledge = Math.floor(v * 4.2) / 4.2, n = noise2(cx * 1.6 + seed, cz * 1.6 + 9) * 0.55 + noise2(cx * 5 + seed, cz * 5 + v * 1.2) * 0.3 + noise2(cx * 13 + seed, cz * 13 + v * 5) * 0.12, r = R * (1.12 - ledge * 0.3 - v * 0.08) * (0.62 + n * 0.75) * (j === rows ? 0.86 : 1); V.push([x + cx * r, y + v * H + noise2(cx * 3 + seed, cz * 3) * (j === rows ? H * 0.12 : 1.5), z + cz * r]); const s = v * 9 + noise2(cx * 2, cz * 2 + seed) * 1.4; C.push(shade(mixHex(cols[Math.floor(s) % cols.length], cols[(Math.floor(s) + 1) % cols.length], s % 1), (n - 0.62) * 0.55)); }
+    const w = seg + 1; for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) { const a = j * w + i, b = a + 1, c = b + w, d = a + w; g.triC(V[a], V[d], V[b], C[a], C[d], C[b]); g.triC(V[b], V[d], V[c], C[b], C[d], C[c]); }
+    const top = [x, y + H * 1.04, z], tc = shade(cols[2 % cols.length], 0.12); for (let i = 0; i < seg; i++) { const a = rows * w + i; g.triC(V[a], top, V[a + 1], C[a], tc, C[a + 1]); }
+  }
   mesas(n, cols, rmin = 14, rmax = 34) {
     const g = new GB(), T = this.track, r = this.r; let c = 0;
     for (let k = 0; k < 400 && c < n; k++) {
-      const x = (r() - 0.5) * 600, z = (r() - 0.5) * 600, R = lerp(rmin, rmax, r());
-      if (T.dist(x, z)[0] < T.hw + 14 + R * 1.25) continue; c++;
-      const H = 22 + r() * 40; let y = this.height(x, z) - 6, rad = R * 1.2;
-      for (let l = 0; l < 6; l++) { const h = H / 6 * (0.8 + r() * 0.4), rt = rad * (l % 2 ? 0.98 : 0.88); g.cyl(rt, rad, h, 9, (a, b, d) => shade(cols[l % cols.length], (hash2(a, d) - 0.5) * 0.12), x, y + h / 2, z, 0, r(), 0); y += h; rad = rt; }
+      const x = (r() - 0.5) * 600, z = (r() - 0.5) * 600, R = lerp(rmin, rmax, r()); if (T.dist(x, z)[0] < T.hw + 14 + R * 1.45) continue; c++;
+      this.butte(g, x, this.height(x, z) - 6, z, R * 1.2, 22 + r() * 44, cols, k + 1);
     }
-    this.scene.add(g.mesh());
+    this.scene.add(g.mesh(MAT, 0.75));
   }
-
   _kanion() {
     this.mesas(34, ['#a8492c', '#c4623a', '#d98350', '#b9552f']);
     // skalne łuki nad drogą
-    for (const f of [0.31, 0.77]) { const T = this.track, p = T.at(f * T.len), g = new GB(), R = T.hw + 13; for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI, s = 6.5 - Math.sin(a) * 2; g.ico(s, (x, y) => shade(['#a8492c', '#c4623a', '#d98350'][Math.floor(Math.abs(y) / 2.2) % 3], 0), Math.cos(a) * R, Math.sin(a) * 21, (hash2(i, 5) - 0.5) * 2, [0.85, 0.9, 1.1], 1); } const m = g.mesh(); m.position.set(p.x, p.y - 1, p.z); m.rotation.y = p.h; this.scene.add(m); }
+    for (const f of [0.31, 0.77]) { const T = this.track, p = T.at(f * T.len), g = new GB(), R = T.hw + 13; for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI, s = 6.5 - Math.sin(a) * 2; g.rock(s * 1.25, (x, y) => ['#a8492c', '#c4623a', '#b8573a'][Math.floor(Math.abs(y + hash2(i, 2)) / 2.6) % 3], Math.cos(a) * R, Math.sin(a) * 21, (hash2(i, 5) - 0.5) * 2, [0.85, 0.95, 1.1], i + 1, 3); } const m = g.mesh(MAT, 0.8); m.position.set(p.x, p.y - 1, p.z); m.rotation.y = p.h; this.scene.add(m); }
     this.camp(0.45); this.camp(0.9);
   }
   /** Obóz: wóz, namiot, ognisko. */
@@ -279,7 +274,7 @@ class World {
     for (let s = 6, i = 0; s < T.len; s += 24, i++) { const d = i % 2 ? 1 : -1, p = T.at(s, d * (T.hw + 7.6)); A.push({ x: p.x, y: p.y, z: p.z, ry: p.h - d * Math.PI / 2 }); const q = T.at(s + 9, -d * (T.hw + 7.4)); B.push({ x: q.x, y: q.y, z: q.z, ry: i, s: 0.8 + hash2(i, 1) * 0.7 }); }
     this.inst(l.geo(), A); this.inst(gl.geo(), A, GLOW, false); this.inst(pk.geo(), B, GLOW, false);
     // plamy światła pod latarniami
-    const sp = new THREE.CircleGeometry(4.5, 12); sp.rotateX(-Math.PI / 2); this.inst(sp, A.map(p => ({ x: p.x + Math.sin(p.ry) * 2, y: p.y + 0.09, z: p.z + Math.cos(p.ry) * 2 })), new THREE.MeshBasicMaterial({ color: '#ffb84d', transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }), false);
+    const sp = new THREE.PlaneGeometry(12, 12); sp.rotateX(-Math.PI / 2); this.inst(sp, A.map(p => ({ x: p.x + Math.sin(p.ry) * 2, y: p.y + 0.09, z: p.z + Math.cos(p.ry) * 2 })), softMat({ color: '#ff9a3a', opacity: 0.55, blending: THREE.AdditiveBlending }), false);
     // kopalnia: drewniane bramy nad drogą
     const mg = new GB(); for (let k = 0; k < 7; k++) { const p = T.at(0.52 * T.len + k * 7); mg.base = M(p.x, p.y, p.z, 0, p.h); const w = T.hw + 2; mg.box(0.7, 8, 0.7, '#5a4358', -w, 4, 0); mg.box(0.7, 8, 0.7, '#5a4358', w, 4, 0); mg.box(w * 2 + 2, 0.8, 0.8, '#6b5068', 0, 8, 0); mg.box(0.5, 3, 0.5, '#6b5068', -w + 1, 7, 0, 0, 0, -0.8); mg.box(0.5, 3, 0.5, '#6b5068', w - 1, 7, 0, 0, 0, 0.8); } this.scene.add(mg.mesh());
   }
@@ -291,7 +286,7 @@ class World {
     const r = rng(666);
     for (let i = 0; i < 70; i++) { const s = r() * T.len, d = (r() < 0.5 ? -1 : 1) * (11 + r() * 45), p = T.at(s, d); g.cone(1.5 + r() * 3, 8 + r() * 26, 5, r() < 0.5 ? '#2a0d0c' : '#3d1411', p.x, -300, p.z, 0, r(), 0); }
     for (let i = 0; i < 40; i++) { const p = T.at(r() * T.len, (r() - 0.5) * 60); g.cone(1 + r() * 3, 8 + r() * 14, 5, '#1f0908', p.x, -262, p.z, Math.PI, 0, 0); }
-    const m = g.mesh(); m.castShadow = false; G.add(m);
+    const m = g.mesh(MAT, 0.8); m.castShadow = false; G.add(m);
     const lava = new THREE.Mesh(new THREE.PlaneGeometry(260, 330, 26, 33), new THREE.MeshBasicMaterial({ color: '#ff5a12' })); lava.rotation.x = -Math.PI / 2; lava.position.set(0, -302.4, 80); G.add(lava);
     const lg = new GB(); for (let i = 0; i < 160; i++) { const x = (r() - 0.5) * 160, z = r() * 200 - 20; lg.cyl(1 + r() * 4, 1 + r() * 4, 0.1, 6, r() < 0.5 ? '#ffb01f' : '#c92a08', x, -302.3, z); } G.add(new THREE.Mesh(lg.geo(), GLOW));
     // ogniste kule krążące w poprzek
@@ -303,7 +298,7 @@ class World {
 
   explode(x, y, z, size = 1) {
     this.parts.burst(x, y + 0.5, z, Math.round(26 * size), 13 * size, 0.9, 0.7 * size, ['#ffcf2e', '#ff7a12', '#e02a0a', '#4a3a33'], 10);
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0.8 })); m.position.set(x, y + 0.5, z); this.scene.add(m); this.flashes.push({ m, t: 0, s: 5.5 * size });
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.2, 0.8), transparent: true, opacity: 0.8 })); m.position.set(x, y + 0.5, z); this.scene.add(m); this.flashes.push({ m, t: 0, s: 5.5 * size });
   }
 
   update(t, dt, cam, inHell) {
@@ -312,10 +307,10 @@ class World {
     for (const c of this.coins) { if (c.off > 0) c.off -= dt; c.o.visible = c.off <= 0; c.o.rotation.y = t * 3; }
     for (const f of this.fire) { f.lat = Math.sin(t * f.v + f.ph) * 4.8; if (inHell) { const p = this.hell.at(f.s, f.lat); f.o.position.set(p.x, p.y + 0.6, p.z); f.o.rotation.set(t * 4, t * 3, 0); } }
     for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t += dt * 3.2; f.m.scale.setScalar(f.s * Math.sqrt(f.t)); f.m.material.opacity = 0.8 * (1 - f.t); if (f.t >= 1) { disposeTree(f.m); this.flashes.splice(i, 1); } }
-    this.parts.update(dt);
-    this.hellGroup.visible = inHell; this.sky.visible = !inHell; this.sky.position.copy(cam.position); this.hellExit.rotation.z = t;
-    const F = inHell ? this.fogHell : this.fogMain; this.scene.fog.color.copy(F.color); this.scene.fog.near = F.near; this.scene.fog.far = F.far; this.scene.background.copy(F.color);
+    this.fx = this.fx.filter(f => f(dt)); this.parts.update(dt);
+    this.hellGroup.visible = inHell; this.sky.visible = !inHell; this.sky.position.copy(cam.position); this.hellExit.rotation.z = t; this.sky.material.uniforms.t.value = t; this.sky.material.uniforms.blood.value = this.blood;
+    const F = inHell ? this.fogHell : this.fogMain; const B = inHell ? 0 : this.blood; this.scene.fog.color.copy(F.color).lerp(this.fogBlood.color, B); this.scene.fog.near = lerp(F.near, this.fogBlood.near, B); this.scene.fog.far = lerp(F.far, this.fogBlood.far, B) * (inHell ? 1 : 1 - (this.dust || 0) * 0.78); this.scene.fog.near *= 1 - (this.dust || 0) * 0.9; this.scene.background.copy(this.scene.fog.color); this.sun.color.set(this.map.sun[0]).lerp(_col.set('#ff3a24'), B * 0.8); this.sun.intensity = this.map.sun[1] * (1 - B * 0.35); const tn = this.map.look.tint; this.look.tint.set(tn[0] * (1 + B * 0.2), tn[1] * (1 - B * 0.12), tn[2] * (1 - B * 0.3)); this.look.rays = this.map.look.rays * (1 - B * 0.6);
   }
   sunAt(p) { this.sun.position.copy(p).addScaledVector(this.sunDir, 110); this.sun.target.position.copy(p); }
-  dispose() { for (const c of [...this.scene.children]) disposeTree(c); this.sun.shadow.map?.dispose(); }
+  dispose() { this.env?.dispose(); for (const c of [...this.scene.children]) disposeTree(c); this.sun.shadow.map?.dispose(); }
 }

@@ -22,12 +22,12 @@
 <main id="panel" class="menuonly">
   <section id="s-main">
     <h1>Dzikie<br>Kopyta</h1>
-    <p class="lead">Chaotyczne wyścigi koni na Dzikim Zachodzie, do 8 graczy.</p>
+    <p class="lead">Wyścigi koni na przeklętym Dzikim Zachodzie. Szable, rewolwery i bossowie, do 8 graczy.</p>
     <label class="field">Twoja ksywa <input id="name" maxlength="14" autocomplete="off" spellcheck="false"></label>
     <button id="btnHost" class="big">Załóż pokój</button>
     <div class="row"><input id="code" maxlength="5" placeholder="KOD POKOJU" autocomplete="off" spellcheck="false" aria-label="Kod pokoju"><button id="btnJoin">Dołącz</button></div>
     <button id="btnSolo">Graj solo z botami</button>
-    <div class="row"><button data-go="stable">Stajnia</button><button data-go="slots">Kasyno</button><button data-go="help">Sterowanie</button></div>
+    <div class="row"><button data-go="stable">Stajnia</button><button data-go="chests">Skrzynie</button></div><div class="row"><button data-go="slots">Kasyno</button><button data-go="help">Sterowanie</button></div>
     <p id="msg" role="status"></p>
   </section>
 
@@ -42,11 +42,14 @@
         <label>Chaos <select id="optChaos"><option value="off">Wyłączony</option><option value="low">Rzadko</option><option value="mid" selected>Często</option><option value="high">Totalny</option></select></label>
         <label>Boty <select id="optBots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option selected>7</option></select></label>
       </div>
-      <label class="check"><input type="checkbox" id="optTest"> Tryb testowy: klawisze 1-8 wywołują zdarzenia</label>
+      <label class="check"><input type="checkbox" id="optPvp"> Walka między graczami</label>
+      <label class="check"><input type="checkbox" id="optBosses"> Bossowie</label>
+      <label class="check"><input type="checkbox" id="optRelics"> Relikty działają (wyłącz, żeby szanse były równe)</label>
+      <label class="check"><input type="checkbox" id="optTest"> Tryb testowy: T otwiera listę zdarzeń</label>
     </fieldset>
     <button id="btnStart" class="big">Start wyścigu</button>
     <p id="waitHost">Gospodarz wybiera mapę i startuje wyścig.</p>
-    <div class="row"><button data-go="stable">Stajnia</button><button data-go="slots">Kasyno</button><button id="btnLeave">Wyjdź</button></div>
+    <div class="row"><button data-go="stable">Stajnia</button><button data-go="chests">Skrzynie</button></div><div class="row"><button data-go="slots">Kasyno</button><button id="btnLeave">Wyjdź</button></div>
   </section>
 
   <section id="s-stable" hidden>
@@ -65,19 +68,41 @@
     <button data-back>Wróć</button>
   </section>
 
+  <section id="s-chests" hidden>
+    <h2>Skrzynie z reliktami</h2>
+    <p class="note">Relikty wzmacniają Cię na stałe i się kumulują. Każda kolejna sztuka daje trochę mniej.</p>
+    <div id="chests"></div>
+    <div id="chestWin" role="status"></div>
+    <ul id="relics"></ul>
+    <p class="note">Skrzynie otwierasz tylko za monety z wyścigów. Prawdziwych pieniędzy tu nie ma.</p>
+    <button data-back>Wróć</button>
+  </section>
+
   <section id="s-help" hidden>
     <h2>Sterowanie</h2>
     <dl id="keys">
       <dt>W S A D / strzałki</dt><dd>Jazda i skręcanie</dd>
-      <dt>Spacja</dt><dd>Skok. Przytrzymaj w zakręcie, żeby driftować. Po puszczeniu dostaniesz turbo.</dd>
+      <dt>Spacja</dt><dd>Skok. Przytrzymana w zakręcie daje drift, a w powietrzu szybowanie.</dd>
+      <dt>C / prawy przycisk myszy</dt><dd>Unik. Ze skrętem: przewrót w bok. Bez skrętu: wślizg. W powietrzu: salto, które musisz skończyć przed lądowaniem.</dd>
+      <dt>X / lewy przycisk myszy</dt><dd>Atak</dd>
+      <dt>G / kółko myszy</dt><dd>Zmiana broni</dd>
+      <dt>R</dt><dd>Umiejętność klasy</dd>
+      <dt>F</dt><dd>HUS! Klikaj szybko, żeby koń przyspieszył.</dd>
       <dt>E / Enter</dt><dd>Użyj przedmiotu</dd>
-      <dt>H</dt><dd>Klakson</dd>
-      <dt>Q</dt><dd>Spójrz za siebie</dd>
-      <dt>M / Esc</dt><dd>Dźwięk / pauza</dd>
-      <dt>Pad</dt><dd>Lewa gałka, A gaz, B hamulec, X przedmiot, RB skok</dd>
+      <dt>Q, H</dt><dd>Spójrz za siebie, klakson</dd>
+      <dt>M, Esc</dt><dd>Dźwięk, pauza</dd>
+      <dt>Pad</dt><dd>A gaz, B hamulec, RB skok, LB unik, RT atak, X przedmiot, Y umiejętność, krzyżak: góra HUS, prawo broń, dół klakson</dd>
     </dl>
+    <h3>Jak wygrywać</h3><ul>
+      <li>Czerwony pierścień wokół Ciebie zaciska się tuż przed trafieniem. Unik zrobiony, gdy zbieleje, daje turbo.</li>
+      <li>Uniki, szabla i szybowanie zużywają wytrzymałość (zielony pasek).</li>
+      <li>Wskocz na szynę z góry, a pojedziesz po niej szybciej niż drogą.</li>
+      <li>Obręcze za rampami i jazda tuż za rywalem dają turbo.</li>
+      <li>Punkty stylu zamieniają się po wyścigu na monety.</li>
+    </ul>
+    <h3>Klasy (losowane na starcie)</h3><ul id="classList"></ul>
     <h3>Przedmioty</h3><ul id="itemList"></ul>
-    <h3>Zdarzenia</h3><ul id="eventList"></ul>
+    <h3>Zdarzenia i bossowie</h3><ul id="eventList"></ul>
     <button data-back>Wróć</button>
   </section>
 </main>
@@ -87,6 +112,16 @@
   <div id="hInfo"><div id="hLap"></div><div id="hTime"></div><div id="hCoins"><i class="coin"></i><b></b></div></div>
   <ol id="hBoard"></ol>
   <div id="hItem"><span></span><small>E</small></div>
+  <div id="hVitals"><div id="hName"></div><div class="bar hp"><i></i><em></em></div><div class="bar st"><i></i></div><div class="bar hus"><i></i><span>HUS! (F)</span></div></div>
+  <div id="hWeapon"><span></span><div><b></b><small></small></div></div>
+  <div id="hAbility"><i></i><span></span><small>R</small></div>
+  <div id="hBoss" hidden><b></b><div class="bar"><i></i><em></em></div></div>
+  <div id="hStyle"><b></b><div id="hLog"></div></div>
+  <div id="hClass" hidden></div>
+  <div id="hMark"></div>
+  <div id="hPerfect"></div>
+  <div id="hDied"></div>
+  <div id="hDuel" hidden><div class="who"></div><strong></strong><p></p></div>
   <canvas id="hMap" width="200" height="200"></canvas>
   <div id="hEvent"><i></i><div><b></b><span></span></div></div>
   <div id="hChips"></div>
@@ -104,12 +139,15 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <script src="js/data.js"></script>
 <script src="js/net.js"></script>
+<script src="js/gfx.js"></script>
 <script src="js/build.js"></script>
 <script src="js/horse.js"></script>
 <script src="js/track.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/events.js"></script>
 <script src="js/game.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/bosses.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

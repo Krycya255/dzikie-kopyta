@@ -11,11 +11,12 @@ function M(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) {
 class GB {
   constructor() { this.p = []; this.c = []; this.base = null; }
   /** color: '#hex' albo funkcja (x,y,z środka ściany) => '#hex' */
-  add(geo, color, m) {
+  add(geo, color, m, perVertex = false) {
     let g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (m) g.applyMatrix4(m);
     const a = g.attributes.position.array;
     for (let i = 0; i < a.length; i += 9) {
+      if (perVertex) { for (let k = 0; k < 9; k += 3) { _col.set(color(a[i + k], a[i + k + 1], a[i + k + 2])); this.c.push(_col.r, _col.g, _col.b); } continue; }
       const c = typeof color === 'function' ? color((a[i] + a[i + 3] + a[i + 6]) / 3, (a[i + 1] + a[i + 4] + a[i + 7]) / 3, (a[i + 2] + a[i + 5] + a[i + 8]) / 3) : color;
       _col.set(c);
       for (let k = 0; k < 3; k++) this.c.push(_col.r, _col.g, _col.b);
@@ -28,28 +29,34 @@ class GB {
     this.p.push(...a, ...b, ...c); _col.set(color);
     for (let k = 0; k < 3; k++) this.c.push(_col.r, _col.g, _col.b);
   }
+  /** Trójkąt z osobnym kolorem w każdym rogu (płynne przejścia). */
+  triC(a, b, c, ca, cb, cc) { this.p.push(...a, ...b, ...c); for (const k of [ca, cb, cc]) { _col.set(k); this.c.push(_col.r, _col.g, _col.b); } }
+  /** Nieregularny głaz. */
+  rock(r, col, x, y, z, s = [1, 1, 1], seed = 1, det = 2) {
+    const g = new THREE.IcosahedronGeometry(r, det), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const X = p.getX(i) / r, Y = p.getY(i) / r, Z = p.getZ(i) / r, k = 0.72 + noise2(X * 1.7 + seed * 7, Y * 1.7 + Z * 2.3 + seed) * 0.5 + noise2(X * 4 + Z * 3 + seed, Y * 4 + 5) * 0.16; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
+    return this.add(g, col, M(x, y, z, 0, seed, 0, s));
+  }
   box(w, h, d, col, x, y, z, rx, ry, rz) { return this.add(new THREE.BoxGeometry(w, h, d), col, M(x, y, z, rx, ry, rz)); }
   cyl(rt, rb, h, seg, col, x, y, z, rx, ry, rz) { return this.add(new THREE.CylinderGeometry(rt, rb, h, seg), col, M(x, y, z, rx, ry, rz)); }
   cone(r, h, seg, col, x, y, z, rx, ry, rz) { return this.add(new THREE.ConeGeometry(r, h, seg), col, M(x, y, z, rx, ry, rz)); }
   ico(r, col, x, y, z, s = 1, det = 0) { return this.add(new THREE.IcosahedronGeometry(r, det), col, M(x, y, z, 0.3, 0.5, 0, s)); }
-  geo() {
+  /** crease: kąt (radiany), do którego krawędzie są wygładzane. */
+  geo(crease = 0) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.computeVertexNormals();
-    return g;
+    return crease ? smoothGeo(g, crease) : g;
   }
-  mesh(mat = MAT) { const m = new THREE.Mesh(this.geo(), mat); m.castShadow = m.receiveShadow = true; return m; }
+  mesh(mat = MAT, crease = 0) { const m = new THREE.Mesh(this.geo(crease), mat); m.castShadow = m.receiveShadow = true; return m; }
 }
-const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
-const GLOW = new THREE.MeshBasicMaterial({ vertexColors: true });
-
 /** Opływowa bryła z pierścieni [z, y, rx, ry] ułożonych wzdłuż osi Z. */
 function loft(rings, seg = 7, sub = 1) {
   let r = rings.slice();
   if (sub > 1) {
     r = [];
-    for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < sub; k++) r.push(rings[i].map((v, j) => lerp(v, rings[i + 1][j], k / sub)));
+    for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < sub; k++) { const A = rings[Math.max(0, i - 1)], B = rings[i], C = rings[i + 1], D = rings[Math.min(rings.length - 1, i + 2)], t = k / sub; r.push(B.map((v, j) => (j === 0 ? lerp(v, C[0], t) : 0.5 * (2 * v + (C[j] - A[j]) * t + (2 * A[j] - 5 * v + 4 * C[j] - D[j]) * t * t + (3 * v - A[j] - 3 * C[j] + D[j]) * t * t * t)))); }
     r.push(rings[rings.length - 1]);
   }
   const P = r.map(([z, y, rx, ry]) => Array.from({ length: seg }, (_, k) => { const a = (k + 0.5) / seg * TAU + Math.PI / 2; return [Math.cos(a) * rx, y + Math.sin(a) * ry, z]; }));
@@ -96,16 +103,27 @@ function disposeTree(o) {
   o.traverse(m => {
     m.geometry?.dispose();
     const ms = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
-    for (const x of ms) if (x !== MAT && x !== GLOW) { x.map?.dispose(); x.dispose(); }
+    for (const x of ms) if (x !== MAT && x !== GLOW && !x.shared) { x.map?.dispose(); x.dispose(); }
   });
   o.removeFromParent();
 }
 
-/** Cząsteczki: małe kostki, wszystkie w jednym rysowaniu. */
+/** Miękka cząsteczka: płaski kwadrat zawsze zwrócony do kamery, z postrzępionym brzegiem. */
+function puffMaterial() {
+  const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, color: new THREE.Color(1.15, 1.15, 1.15) });
+  m.onBeforeCompile = s => {
+    s.uniforms.tN = { value: NOISE };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ;').replace('#include <project_vertex>', `float ps = length(instanceMatrix[0].xyz); vec4 mvPosition = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0); mvPosition.xy += position.xy * ps * 2.0; vQ = vec3(position.xy * 2.0, float(gl_InstanceID)); gl_Position = projectionMatrix * mvPosition;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tN; varying vec3 vQ;').replace('#include <color_fragment>', `#include <color_fragment>
+      float n = texture2D(tN, vQ.xy * 0.09 + vec2(vQ.z * 0.137, vQ.z * 0.071)).r, d = length(vQ.xy); diffuseColor.a *= smoothstep(1.0, 0.3, d + (n - 0.5) * 0.7) * smoothstep(1.0, 0.8, d) * 0.85; if (diffuseColor.a < 0.01) discard; diffuseColor.rgb *= 0.75 + n * 0.5 + max(0.0, 0.5 - d) * 0.9;`);
+  };
+  return m;
+}
+/** Cząsteczki: wszystkie w jednym rysowaniu. */
 class Particles {
   constructor(max = 900) {
     this.max = max; this.i = 0; this.dens = 1; this.a = Array.from({ length: max }, () => ({ life: 0 }));
-    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), max);
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), puffMaterial(), max); this.mesh.renderOrder = 5;
     this.mesh.frustumCulled = false; this.o = new THREE.Object3D(); this.o.scale.setScalar(0); this.o.updateMatrix();
     for (let i = 0; i < max; i++) { this.mesh.setMatrixAt(i, this.o.matrix); this.mesh.setColorAt(i, _col.set('#fff')); }
   }

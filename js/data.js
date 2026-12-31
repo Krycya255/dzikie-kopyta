@@ -45,6 +45,12 @@ const RARITY = [
   { name: 'Legendarny', color: '#f0a92e' },
 ];
 const CATALOG = {
+  body: [
+    { id: 'cowboy', name: 'Kowboj', rar: 0 }, { id: 'cowgirl', name: 'Kowbojka', rar: 0 },
+    { id: 'tomoe', name: 'Tomoe, samurajka', rar: 0 }, { id: 'sarnai', name: 'Sarnai, mongolska jeźdźczyni', rar: 0 },
+    { id: 'mei', name: 'Mei, mistrzyni szabli', rar: 0 }, { id: 'hana', name: 'Hana, koreańska strażniczka', rar: 0 },
+    { id: 'preacher', name: 'Wielebny', rar: 0 }, { id: 'undead', name: 'Nieumarły', rar: 0 },
+  ],
   skin: [
     { id: 'plain', name: 'Gładka', rar: 0 },
     { id: 'socks', name: 'Skarpetki', rar: 0 },
@@ -97,12 +103,12 @@ const CATALOG = {
     { id: 'train', name: 'Parowóz', rar: 4 },
   ],
 };
-const CAT_NAMES = { skin: 'Skóra', hat: 'Nakrycie głowy', fx: 'Efekt spod kopyt', horn: 'Klakson' };
+const CAT_NAMES = { body: 'Jeździec', skin: 'Skóra', hat: 'Nakrycie głowy', fx: 'Efekt spod kopyt', horn: 'Klakson' };
 const findItem = (cat, id) => CATALOG[cat].find(i => i.id === id);
 
 const DEFAULT_LOOK = {
   coat: '#9a5a2c', mane: '#2d1a10', saddle: '#a8322a', rider: '#2f6f8f',
-  skin: 'plain', hat: 'none', fx: 'dust', horn: 'neigh', fat: 1, leg: 1, head: 1,
+  body: 'cowboy', skin: 'plain', hat: 'none', fx: 'dust', horn: 'neigh', fat: 1, leg: 1, head: 1,
 };
 
 /** Czyści wygląd, także ten przysłany przez sieć, żeby zły wpis nie zepsuł gry. */
@@ -110,7 +116,7 @@ function cleanLook(l) {
   const o = { ...DEFAULT_LOOK };
   if (!l || typeof l !== 'object') return o;
   for (const k of ['coat', 'mane', 'saddle', 'rider']) if (/^#[0-9a-f]{6}$/i.test(l[k])) o[k] = l[k];
-  for (const k of ['skin', 'hat', 'fx', 'horn']) if (findItem(k, l[k])) o[k] = l[k];
+  for (const k of ['body', 'skin', 'hat', 'fx', 'horn']) if (findItem(k, l[k])) o[k] = l[k];
   if (isNum(l.fat)) o.fat = clamp(l.fat, 0.7, 1.7);
   if (isNum(l.leg)) o.leg = clamp(l.leg, 0.6, 1.5);
   if (isNum(l.head)) o.head = clamp(l.head, 0.7, 1.9);
@@ -123,15 +129,39 @@ function randomLook() {
   const cols = ['#a8322a', '#2f6f8f', '#d9a02b', '#4d7a3a', '#6b3f7d', '#e6e0d2', '#22252b'];
   return cleanLook({
     coat: pick(coats), mane: pick(['#2d1a10', '#e8dcc6', '#120d0b', '#7a4a22']), saddle: pick(cols), rider: pick(cols),
-    skin: pick(['plain', 'plain', 'socks', 'patch', 'dapple', 'cow', 'zebra', 'tiger', 'skeleton']),
+    body: pick(CATALOG.body).id, skin: pick(['plain', 'plain', 'socks', 'patch', 'dapple', 'cow', 'zebra', 'tiger', 'skeleton']),
     hat: pick(CATALOG.hat).id, fx: pick(['dust', 'dust', 'leaves', 'bubbles', 'fire']), horn: 'neigh',
     fat: rand(0.85, 1.4), leg: rand(0.8, 1.2), head: rand(0.85, 1.4),
   });
 }
 
+// ---------------------------------------------------------------------------
+// RELIKTY: trwałe, kumulujące się ulepszenia ze skrzyń. Każda kolejna sztuka daje
+// coraz mniej: bonus = cap * (1 - 1 / (1 + k * liczba)). cap to nieosiągalny sufit.
+// stat = klucz z computeStats() w combat.js.
+// ---------------------------------------------------------------------------
+const RELICS = {
+  horseshoe: { icon: '🐎', name: 'Naoliwione podkowy', stat: 'speed', cap: 0.08, k: 0.08, rar: 1, text: 'szybkość' },
+  oats: { icon: '🌾', name: 'Owies energetyczny', stat: 'acc', cap: 0.5, k: 0.12, rar: 1, text: 'przyspieszenie' },
+  lungs: { icon: '🎒', name: 'Skórzane płuca', stat: 'stam', cap: 0.7, k: 0.12, rar: 1, text: 'odnawianie wytrzymałości' },
+  whet: { icon: '🗡️', name: 'Osełka kata', stat: 'sword', cap: 0.7, k: 0.1, rar: 1, text: 'obrażenia szabli' },
+  silver: { icon: '🥈', name: 'Srebrne kule', stat: 'gun', cap: 0.7, k: 0.1, rar: 1, text: 'obrażenia broni palnej' },
+  hide: { icon: '🐂', name: 'Twarda skóra', stat: 'hp', cap: 0.8, k: 0.1, rar: 1, text: 'zdrowie' },
+  feather: { icon: '🦅', name: 'Pióro sępa', stat: 'glide', cap: 1, k: 0.18, rar: 2, text: 'długość szybowania' },
+  watch: { icon: '⌚', name: 'Zegarek zmarłego', stat: 'cdr', cap: 0.5, k: 0.14, rar: 2, text: 'szybsza umiejętność' },
+  magnet: { icon: '🧲', name: 'Magnes na monety', stat: 'magnet', cap: 5, k: 0.2, rar: 2, text: 'zasięg zbierania', abs: true },
+  fangs: { icon: '🦇', name: 'Kły wampira', stat: 'leech', cap: 16, k: 0.18, rar: 2, text: 'leczenie za trafienie', abs: true },
+  fingers: { icon: '🤞', name: 'Szybkie palce', stat: 'reload', cap: 0.6, k: 0.16, rar: 2, text: 'szybsze przeładowanie' },
+  eye: { icon: '👁️', name: 'Oko Przedwiecznego', stat: 'eye', cap: 1.5, k: 0.3, rar: 4, text: 'turbo po perfekcyjnym uniku (s)', abs: true },
+  totem: { icon: '🗿', name: 'Totem drugiej szansy', stat: 'stun', cap: 0.6, k: 0.3, rar: 4, text: 'krótsze ogłuszenia' },
+  heart: { icon: '🖤', name: 'Serce koszmaru', stat: 'boss', cap: 1.5, k: 0.3, rar: 4, text: 'obrażenia zadawane bossom' },
+};
+const relicBonus = (id, n) => { const r = RELICS[id]; return n > 0 ? r.cap * (1 - 1 / (1 + r.k * n)) : 0; };
+function cleanRel(o) { const out = {}; if (o && typeof o === 'object') for (const id in RELICS) if (isNum(o[id]) && o[id] > 0) out[id] = Math.min(999, Math.floor(o[id])); return out; }
+
 const Profile = {
   key: 'dzikie-kopyta-v1',
-  name: '', coins: 500, look: { ...DEFAULT_LOOK }, own: { skin: [], hat: [], fx: [], horn: [] },
+  name: '', coins: 500, look: { ...DEFAULT_LOOK }, rel: {}, own: { skin: [], hat: [], fx: [], horn: [] },
   spins: 0, dry: 0, races: 0, wins: 0, sound: true, quality: 'high',
   load() {
     try {
@@ -139,16 +169,16 @@ const Profile = {
       if (d.name) this.name = cleanName(d.name);
       for (const k of ['coins', 'spins', 'dry', 'races', 'wins']) if (isNum(d[k])) this[k] = Math.max(0, Math.floor(d[k]));
       for (const c in this.own) if (Array.isArray(d.own?.[c])) this.own[c] = d.own[c].filter(id => findItem(c, id));
-      this.look = cleanLook(d.look);
+      this.look = cleanLook(d.look); this.rel = cleanRel(d.rel);
       if (typeof d.sound === 'boolean') this.sound = d.sound;
       if (d.quality === 'low') this.quality = 'low';
     } catch { /* uszkodzony zapis: startujemy od nowa */ }
     if (!this.name) this.name = 'Kowboj' + Math.floor(rand(10, 99));
   },
   save() {
-    const { name, coins, look, own, spins, dry, races, wins, sound, quality } = this;
-    try { localStorage.setItem(this.key, JSON.stringify({ name, coins, look, own, spins, dry, races, wins, sound, quality })); } catch { /* tryb prywatny */ }
+    const { name, coins, look, own, rel, spins, dry, races, wins, sound, quality } = this;
+    try { localStorage.setItem(this.key, JSON.stringify({ name, coins, look, own, rel, spins, dry, races, wins, sound, quality })); } catch { /* tryb prywatny */ }
   },
-  has(cat, id) { return findItem(cat, id)?.rar === 0 || this.own[cat].includes(id); },
+  has(cat, id) { return findItem(cat, id)?.rar === 0 || !!this.own[cat]?.includes(id); },
 };
 Profile.load();

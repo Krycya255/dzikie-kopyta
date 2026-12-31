@@ -9,7 +9,7 @@
 //
 // Trafienia sprawdzaj tylko dla G.mine() (moje konie i boty gospodarza), np. G.hurt(r, 'spin').
 // Rodzaje trafień: 'spin' (bączek), 'blast' (wybuch), 'twist' (tornado), 'trip' (potknięcie), 'shot', 'burn'.
-// Test: w lobby zaznacz "Tryb testowy" i podczas wyścigu wciskaj klawisze 1-8.
+// Test: w lobby zaznacz "Tryb testowy" i podczas wyścigu wciśnij T. Bossowie i reszta zdarzeń są w bosses.js.
 'use strict';
 
 const r1 = v => Math.round(v * 10) / 10;
@@ -22,10 +22,10 @@ const EVENTS = {
     plan: C => ({ ids: [0, 1, 2].map(() => pickRacer(C).id) }),
     start(ev) {
       const g = new GB(), l = new GB();
-      g.cyl(2.2, 5.2, 1.2, 12, '#8fa0ab', 0, 0.6, 0); g.cyl(5.2, 2.4, 1, 12, '#5d6d79', 0, -0.5, 0); g.cyl(5.35, 5.35, 0.25, 12, '#3c4852', 0, 0, 0);
+      g.cyl(2.2, 5.2, 1.2, 28, '#8fa0ab', 0, 0.6, 0); g.cyl(5.2, 2.4, 1, 28, '#5d6d79', 0, -0.5, 0); g.cyl(5.35, 5.35, 0.25, 28, '#3c4852', 0, 0, 0);
       for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; l.ico(0.36, ['#ffe14d', '#ff5fa2', '#7dffb2'][i % 3], Math.cos(a) * 4.4, 0.45, Math.sin(a) * 4.4); }
-      l.ico(1.9, '#8dffc4', 0, 1.4, 0, [1, 0.8, 1], 1);
-      ev.ship = new THREE.Group(); ev.ship.add(g.mesh(), new THREE.Mesh(l.geo(), GLOW));
+      l.ico(1.9, '#4fae86', 0, 1.4, 0, [1, 0.8, 1], 3);
+      ev.ship = new THREE.Group(); ev.ship.add(g.mesh(METAL, 0.6), new THREE.Mesh(l.geo(), GLOW));
       ev.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 4.2, 15, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#8dffc4', transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); ev.beam.position.y = -7.8; ev.ship.add(ev.beam);
       ev.ring = new THREE.Mesh(new THREE.RingGeometry(3.7, 4.2, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#8dffc4', transparent: true, opacity: 0.8 }));
       ev.group.add(ev.ship, ev.ring);
@@ -34,37 +34,41 @@ const EVENTS = {
     update(ev, L, dt) {
       const seg = clamp(Math.floor((L - 1.2) / 5), 0, 2), u = L - 1.2 - seg * 5, r = G.racers.get(ev.p.ids[seg]), leaving = L > 16;
       const ok = r && r.track === G.world.track && !leaving;
-      if (ok) { const lifted = r.lifted, k = lifted ? 14 : 3; ev.x = damp(ev.x, r.x + (lifted ? 0 : r.vx * 0.27), k, dt); ev.z = damp(ev.z, r.z + (lifted ? 0 : r.vz * 0.27), k, dt); ev.gy = damp(ev.gy ?? r.y, r.y - r.alt, 5, dt); ev.y = damp(ev.y, ev.gy + 15, 3, dt); }
+      if (ok) { const lifted = r.lifted, k = lifted ? 14 : u > 2.2 ? 1.6 : 3; ev.x = damp(ev.x + (lifted ? 0 : r.vx * dt), r.x, k, dt); ev.z = damp(ev.z + (lifted ? 0 : r.vz * dt), r.z, k, dt); ev.gy = damp(ev.gy ?? r.y, r.y - r.alt, 5, dt); ev.y = damp(ev.y, ev.gy + 15, 3, dt); }
       else ev.y += dt * (leaving ? 60 : 3);
-      const hot = ok && u > 2.4 && u < 3.3;
+      const hot = ok && u > 1.7 && u < 3.1;
       ev.ship.position.set(ev.x, ev.y, ev.z); ev.ship.rotation.y = L * 1.6; ev.ship.rotation.z = Math.sin(L * 2) * 0.09;
       ev.ring.position.set(ev.x, (ev.gy ?? 0) + 0.15, ev.z); ev.ring.visible = ok && u > 0.6;
       ev.beam.visible = ok && u > 1; ev.beam.material.opacity = hot || r?.lifted ? 0.2 : 0.08 + Math.sin(L * 22) * 0.03;
       ev.ring.material.color.set(hot ? '#ff5f5f' : '#8dffc4');
       if (Math.floor(L * 2.5) !== ev.beep && ok) { ev.beep = Math.floor(L * 2.5); Sfx.at('ufo', ev.x, ev.z); }
-      if (hot && ev.done !== seg) for (const h of G.mine()) if (h.track === G.world.track && !h.lift && h.inv <= 0 && h.star <= 0 && Math.hypot(h.x - ev.x, h.z - ev.z) < 4.2) {
-        h.lift = { t: 0, d: 2.3, s0: h.progress, s1: h.progress + rand(-45, 85), lat: h.lat }; ev.done = seg; Sfx.at('neigh', h.x, h.z); G.act({ k: 'say', r: h.id, m: 'porwanie przez UFO' });
-      }
+      // jedno szarpnięcie po ostrzeżeniu: wtedy trzeba być w uniku albo poza kręgiem
+      if (ok && u > 2.4 && ev.w !== seg) { ev.w = seg; for (const h of G.mine()) if (Math.hypot(h.x - ev.x, h.z - ev.z) < 6) G.threat(h, 0.6); }
+      if (ok && u >= 3 && ev.done !== seg) { ev.done = seg; Sfx.at('boost', ev.x, ev.z); for (const h of G.mine()) if (h.track === G.world.track && !G.safe(h) && Math.hypot(h.x - ev.x, h.z - ev.z) < 3.6) {
+        if (G.iframe(h)) { G.onPerfect(h); continue; }
+        h.lift = { t: 0, d: 2.3, s0: h.progress, s1: h.progress + rand(-45, 85), lat: h.lat }; Sfx.at('neigh', h.x, h.z); G.act({ k: 'say', r: h.id, m: 'porwanie przez UFO' });
+      } }
     },
   },
 
   meteor: {
     name: 'Deszcz meteorytów', icon: '☄️', hint: 'Omijaj czerwone kręgi', dur: 16,
-    plan: C => ({ m: Array.from({ length: 34 }, (_, i) => { const t = 1 + i * 0.38, r = pickRacer(C, 0); return [r1(t), r1(r.progress + r.speed * (t + 1.6) + rand(-10, 34)), r1(rand(-1, 1) * C.track.hw)]; }) }),
+    plan: C => ({ m: Array.from({ length: 34 }, (_, i) => { const t = 1 + i * 0.38, r = pickRacer(C, 0); return [r1(t), r1(r.progress + r.speed * (t + 2.1) + rand(-10, 34)), r1(rand(-1, 1) * C.track.hw)]; }) }),
     start(ev) {
       const g = new GB(); g.ico(1.5, (x, y) => (y > 0.4 ? '#ff7a12' : '#4a332c'), 0, 0, 0, 1, 1); ev.geo = g.geo();
-      ev.ringGeo = new THREE.RingGeometry(3.2, 3.9, 18).rotateX(-Math.PI / 2); ev.list = ev.p.m.map(([t, s, lat]) => ({ t, ...G.world.track.at(s, lat), st: 0 }));
+      ev.ringGeo = new THREE.RingGeometry(2.8, 3.4, 32).rotateX(-Math.PI / 2); ev.list = ev.p.m.map(([t, s, lat]) => ({ t, ...G.world.track.at(s, lat), st: 0 }));
     },
     update(ev, L) {
       const W = G.world;
       for (const m of ev.list) {
-        const u = (L - m.t) / 1.6; if (u < 0 || m.st === 2) continue;
+        const u = (L - m.t) / 2.1; if (u < 0 || m.st === 2) continue;
         if (m.st === 0) { m.st = 1; m.o = new THREE.Mesh(ev.geo, GLOW); m.r = new THREE.Mesh(ev.ringGeo, new THREE.MeshBasicMaterial({ color: '#ff2f1f', transparent: true, depthWrite: false })); m.r.position.set(m.x, m.y + 0.14, m.z); ev.group.add(m.o, m.r); }
         const k = 1 - u; m.o.position.set(m.x + k * 30, m.y + k * 62, m.z + k * 18); m.o.rotation.set(L * 5, L * 4, 0); m.r.scale.setScalar(1 + k * 0.7); m.r.material.opacity = 0.35 + 0.6 * Math.abs(Math.sin(L * 12));
         W.parts.emit(m.o.position.x, m.o.position.y, m.o.position.z, rand(-1, 1), 3, rand(-1, 1), 0.6, 1, pick(['#ffcf2e', '#ff7a12', '#5a4a44']));
+        if (u > 0.76 && !m.w) { m.w = 1; for (const h of G.mine()) if (h.track === W.track && Math.hypot(h.x + h.vx * 0.5 - m.x, h.z + h.vz * 0.5 - m.z) < 3.6) G.threat(h, 0.5); }
         if (u >= 1) {
           m.st = 2; ev.group.remove(m.o, m.r); m.r.material.dispose(); W.explode(m.x, m.y, m.z, 1.1); Sfx.at('boom', m.x, m.z); G.shakeAt(m.x, m.z, 0.7);
-          for (const h of G.mine()) if (Math.hypot(h.x - m.x, h.z - m.z) < 4 && h.alt < 3 && h.track === W.track) G.hurt(h, 'blast', 'trafienie meteorytem');
+          for (const h of G.mine()) if (Math.hypot(h.x - m.x, h.z - m.z) < 3.4 && h.alt < 3 && h.track === W.track) G.hurt(h, 'blast', 'trafienie meteorytem');
         }
       }
     },
@@ -93,7 +97,7 @@ const EVENTS = {
         // celowanie -> strzał -> trafienie
         const u = L - 2.6 - i * 0.45; if (u < 0 || L > 14) return;
         const n = Math.floor(u / 1.9), c = u - n * 1.9;
-        if (c < 0.35) b.aim = r.lat;
+        if (c < 0.35) b.aim = r.lat; else if (b.warn !== n && b.aim !== undefined) { b.warn = n; if (Math.abs(r.lat - b.aim) < 2) G.threat(r, 0.8); }
         if (b.aim === undefined) return;
         const a = T.at(r.progress, b.aim);
         if (c < 0.75) { b.line.visible = true; b.line.position.set((p.x + a.x) / 2, p.y + 1.25, (p.z + a.z) / 2); b.line.rotation.y = Math.atan2(a.x - p.x, a.z - p.z); b.line.scale.z = Math.hypot(a.x - p.x, a.z - p.z); b.line.material.opacity = c < 0.35 ? 0.35 : 0.9; }
@@ -111,7 +115,7 @@ const EVENTS = {
     plan: C => ({ s: r1(C.order[0].progress + 130), ph: r1(rand(0, 6)) }),
     start(ev) {
       ev.rings = []; const c = G.world.map.night ? ['#6b7099', '#565b80'] : ['#c9a06c', '#a87f50'];
-      for (let i = 0; i < 9; i++) { const g = new GB(), r = 1 + i * i * 0.11 + i * 0.35; g.add(new THREE.CylinderGeometry(r * 1.25, r, 2.5, 8, 1, true), (x, y, z) => c[hash2(x * 9, z * 9) > 0.5 ? 0 : 1]); const m = new THREE.Mesh(g.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })); m.position.y = 1 + i * 2.2; ev.group.add(m); ev.rings.push(m); }
+      for (let i = 0; i < 9; i++) { const g = new GB(), r = 1 + i * i * 0.11 + i * 0.35; g.add(new THREE.CylinderGeometry(r * 1.25, r, 2.5, 20, 1, true), (x, y, z) => c[hash2(x * 9, z * 9) > 0.5 ? 0 : 1]); const m = new THREE.Mesh(g.geo(), detail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, transparent: true, opacity: 0.72 }), { scale: 0.2, bump: 0.3, amp: 0.9 })); m.position.y = 1 + i * 2.2; ev.group.add(m); ev.rings.push(m); }
     },
     update(ev, L, dt) {
       const T = G.world.track, p = T.at(ev.p.s + L * 9, Math.sin(L * 0.95 + ev.p.ph) * T.hw * 0.85), sc = smooth(0, 1.5, L) * (1 - smooth(15.5, 17, L));
@@ -122,7 +126,7 @@ const EVENTS = {
       if (sc > 0.6) for (const h of G.mine()) {
         if (h.track !== T || h.lift || h.star > 0) continue;
         const dx = p.x - h.x, dz = p.z - h.z, d = Math.hypot(dx, dz) || 1;
-        if (d < 20) { const f = (1 - d / 20) * 11 * dt; h.x += dx / d * f; h.z += dz / d * f; }
+        if (d < 20) { const f = (1 - d / 20) * 6 * dt; h.x += dx / d * f; h.z += dz / d * f; }
         if (d < 3.8 && h.inv <= 0) G.hurt(h, 'twist', 'lot w tornadzie');
       }
     },
@@ -133,7 +137,7 @@ const EVENTS = {
     plan: C => ({ b: Array.from({ length: 14 }, (_, i) => { const t = 0.8 + i * 0.8, r = pickRacer(C, 0); return [r1(t), r1(r.progress + r.speed * (t + 1) + rand(12, 70)), r1(rand(-0.9, 0.9) * C.track.hw)]; }) }),
     start(ev) {
       ev.shock = [2.8, 5.4, 8, 10.6, 13.2]; ev.n = 0; ev.w = 0;
-      const rc = G.world.map.ground[1], g = new GB(); g.ico(1.9, (x, y) => shade(rc, y > 0.4 ? 0.15 : -0.2), 0, 0, 0, [1.05, 0.95, 1]); const geo = g.geo();
+      const rc = G.world.map.ground[1], g = new GB(); g.rock(2.05, (x, y) => shade(rc, y > 0.4 ? 0.1 : -0.25), 0, 0, 0, [1.05, 0.95, 1], 3); const geo = g.geo(0.9);
       const cg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), cm = new THREE.MeshBasicMaterial({ color: '#1c0f0a' }), T = G.world.track, rd = rng(ev.seed);
       ev.b = ev.p.b.map(([t, s, lat]) => { const o = new THREE.Mesh(geo, MAT); o.castShadow = true; o.visible = false; ev.group.add(o); return { t, o, ...T.at(s, lat) }; });
       for (const [, s] of ev.p.b) { let lat = -T.hw; for (let k = 0; k < 6; k++) { const q = T.at(s + 10 + rd() * 3, lat), m = new THREE.Mesh(cg, cm); m.position.set(q.x, q.y + 0.07, q.z); m.rotation.y = q.h + rd() * 0.8 - 0.4; m.scale.set(T.hw / 2.6, 1, 0.25 + rd() * 0.5); ev.group.add(m); lat += T.hw / 2.6; } }
@@ -184,9 +188,9 @@ const EVENTS = {
     name: 'Atak dzików', icon: '🐗', hint: 'Przeskakuj je!', dur: 17,
     plan: C => ({ g: Array.from({ length: 7 }, (_, i) => { const t = 1 + i * 1.9, r = pickRacer(C, 0); return [r1(t), r1(r.progress + r.speed * (t + 2) + rand(-4, 14)), Math.random() < 0.5 ? -1 : 1]; }) }),
     start(ev) {
-      const g = new GB(), c = '#5b4334'; g.add(loft([[-0.85, 0.75, 0.3, 0.32], [-0.2, 0.8, 0.45, 0.45], [0.4, 0.85, 0.42, 0.46], [0.85, 0.72, 0.27, 0.3], [1.2, 0.6, 0.13, 0.14]], 7), (x, y) => (y > 1.05 ? '#33251d' : c));
+      const g = new GB(), c = '#5b4334'; g.add(loft([[-0.85, 0.75, 0.3, 0.32], [-0.2, 0.8, 0.45, 0.45], [0.4, 0.85, 0.42, 0.46], [0.85, 0.72, 0.27, 0.3], [1.2, 0.6, 0.13, 0.14]], 12, 3), (x, y) => (y > 1.05 ? '#33251d' : c));
       for (const s of [-1, 1]) { g.cone(0.06, 0.34, 4, '#f3ead0', s * 0.2, 0.7, 1.05, 0.2, 0, -s * 0.5); g.cone(0.1, 0.25, 4, '#33251d', s * 0.2, 1.12, 0.6); g.ico(0.06, '#ff3a1f', s * 0.2, 0.88, 0.86); for (const z of [-0.5, 0.45]) g.box(0.15, 0.5, 0.16, '#33251d', s * 0.24, 0.25, z); }
-      for (let i = 0; i < 5; i++) g.cone(0.08, 0.35, 4, '#1f1612', 0, 1.3, -0.5 + i * 0.25, -0.4); const geo = g.geo(), rd = rng(ev.seed); ev.b = [];
+      for (let i = 0; i < 5; i++) g.cone(0.08, 0.35, 4, '#1f1612', 0, 1.3, -0.5 + i * 0.25, -0.4); const geo = g.geo(1), rd = rng(ev.seed); ev.b = [];
       for (const [t, s, d] of ev.p.g) for (let k = 0; k < 5; k++) { const o = new THREE.Mesh(geo, MAT); o.castShadow = true; o.visible = false; ev.group.add(o); ev.b.push({ t: t + rd() * 0.7, s: s + (k - 2) * 2.4 + rd(), d, o, v: 10 + rd() * 3, ph: rd() * 6 }); }
     },
     update(ev, L, dt) {
@@ -221,4 +225,3 @@ const EVENTS = {
     },
   },
 };
-const EVENT_KEYS = Object.keys(EVENTS);
