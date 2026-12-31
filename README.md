@@ -60,7 +60,7 @@ Zwykły JavaScript, bez kompilacji. Aby uruchomić grę lokalnie, pobierz repozy
 
 **Test zdarzeń:** zaznacz w pokoju „Tryb testowy” i w trakcie wyścigu wciśnij T.
 
-Po zmianach wyślij je na gałąź `main`. Strona gry zaktualizuje się sama po około minucie. Wszyscy gracze w pokoju muszą mieć tę samą wersję, więc po aktualizacji odświeżcie stronę.
+Przed wysłaniem zmian podnieś numer `?v=` przy plikach w `index.html`, żeby przeglądarki graczy nie mieszały starych plików z nowymi. Potem wyślij zmiany na gałąź `main`. Strona gry zaktualizuje się sama po około minucie. Wszyscy gracze w pokoju muszą mieć tę samą wersję, więc po aktualizacji odświeżcie stronę.
 
 Monety w grze zdobywa się tylko w wyścigach. Nie mają nic wspólnego z prawdziwymi pieniędzmi.
 
