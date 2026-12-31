@@ -34,7 +34,7 @@ const Stage = {
   draw(dt) {
     this.t += dt; const n = this.horses.length, solo = n <= 1; if (!drag.on && solo) this.spin += dt * 0.35; this.party -= dt;
     const run = solo && (UI.screen === 'stable' && UI.tab === 'fx' || this.party > 0);
-    this.horses.forEach(({ m }, i) => { m.root.rotation.y = solo ? this.spin : 0.25 + drag.x * 0; m.update(dt, run ? 24 : 0, { weapon: UI.screen === 'stable' ? '' : 'sword' }); if (run) m.trail(this.parts, m.root.position.x - Math.sin(m.root.rotation.y), 0, m.root.position.z - Math.cos(m.root.rotation.y), 24, dt); });
+    this.horses.forEach(({ m }, i) => { m.root.rotation.y = solo ? this.spin : 0.25 + drag.x * 0; m.update(dt, run ? 24 : 0, { weapon: CLASSES[m.look.cls].weapons[0] }); if (run) m.trail(this.parts, m.root.position.x - Math.sin(m.root.rotation.y), 0, m.root.position.z - Math.cos(m.root.rotation.y), 24, dt); });
     if (this.party > 0 && Math.random() < dt * 20) this.parts.burst(rand(-2, 2), 3.5, rand(-1, 1), 4, 4, 1.2, 0.16, ['#ffc938', '#ff5f9a', '#5fd0ff', '#7dff3a'], 6);
     this.parts.update(dt);
     const wide = innerWidth > 760, d = solo ? 7.6 : 7.5 + Math.min(n, 4) * 1.5; camera.up.set(0, 1, 0); camera.fov = 50; const off = wide ? -(solo ? 1.75 : 2.6) * Math.min(1.1, 1000 / innerWidth) * (d / 7.6) : 0; camera.position.set(off, 2.5, d); camera.lookAt(off, 1.45, 0); camera.updateProjectionMatrix(); this.sky.material.uniforms.t.value = this.t; Post.render(this.scene, camera, this.look);
@@ -45,96 +45,87 @@ $('#view').addEventListener('pointerdown', e => { drag.on = true; drag.x = e.cli
 
 /** Pokój: lista graczy i ustawienia. Prawdę trzyma gospodarz. */
 const Lobby = {
-  players: [], racing: false, set: { map: 'kanion', laps: 3, chaos: 'mid', bots: 7, test: false, pvp: true, bosses: true, relics: true },
-  me() { return { id: Net.id, name: Profile.name, look: Profile.look, rel: Profile.rel }; },
-  share() { if (Net.isHost) Net.broadcast({ t: 'lobby', players: this.players, set: this.set, racing: G.state !== 'menu' }); if (UI.screen === 'lobby') { UI.drawLobby(); Stage.refresh(); } },
+  players: [], racing: false, resume: null, set: { time: 'dzien', target: 2000, limit: 0, chaos: 'mid', bots: 5, test: false, pvp: true, quests: true, relics: true },
+  me() { return { id: Net.id, uid: Profile.uid, name: Profile.name, look: Profile.look, rel: Profile.rel }; },
+  /** uid zna tylko gospodarz, dlatego nie trafia do rozsyłanej listy. */
+  share() { if (Net.isHost) Net.broadcast({ t: 'lobby', players: this.players.map(({ uid, ...p }) => p), set: this.set, racing: G.state !== 'menu' }); if (UI.screen === 'lobby') { UI.drawLobby(); Stage.refresh(); } },
   change(o) { if (!Net.isHost) return; Object.assign(this.set, o); this.share(); },
   lookChanged() { const p = this.players.find(q => q.id === Net.id); if (!p) return; p.look = { ...Profile.look }; p.rel = { ...Profile.rel }; if (Net.isHost) this.share(); else { clearTimeout(this.lt); this.lt = setTimeout(() => Net.send({ t: 'look', look: Profile.look, rel: Profile.rel }), 250); } },
-  solo() { Net.solo(); this.players = [this.me()]; UI.go('lobby'); },
-  async host() { UI.msg('Otwieram pokój…'); busy(true); try { await Net.host(); this.players = [this.me()]; UI.msg(''); UI.go('lobby'); } catch (e) { Net.solo(); UI.msg(e.message); } busy(false); },
+  solo() { Net.solo(); this.players = [this.me()]; this.resume = null; UI.go('lobby'); },
+  async host(resume = null) { UI.msg('Otwieram pokój…'); busy(true); try { await Net.host(); this.players = [this.me()]; this.resume = resume; UI.msg(''); UI.go('lobby'); } catch (e) { Net.solo(); UI.msg(e.message); } busy(false); },
   async join(code) {
-    code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 5) { UI.msg('Kod pokoju ma 5 znaków.'); return; }
-    UI.msg('Łączę z pokojem ' + code + '…'); busy(true); this.players = []; this.racing = false;
-    try { await Net.join(code, { name: Profile.name, look: Profile.look, rel: Profile.rel }); UI.msg(''); UI.go('lobby'); } catch (e) { UI.msg(e.message); } busy(false);
+    code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 5) { UI.msg('Kod pokoju ma 5 znaków.'); return; } UI.msg('Łączę z pokojem ' + code + '…'); busy(true); this.players = []; this.racing = false; this.resume = null;
+    try { const h = this.me(); delete h.id; await Net.join(code, h); UI.msg(''); UI.go('lobby'); } catch (e) { UI.msg(e.message); } busy(false);
   },
-  leave(msg) { G.cleanup(); HUD.stop(); UI.closeBox(); Net.solo(); this.players = []; this.racing = false; document.body.classList.remove('race'); menuShown(true); UI.go('main'); UI.msg(msg || ''); Sfx.song = 'menu'; },
+  /** Zapisany mecz: solo rusza od razu, a sieciowy otwiera pokój, żeby znajomi zdążyli wrócić. */
+  continue() { const m = Profile.match(); if (!m) { UI.drawMain(); return; } if (m.online) { this.host(m); return; } Net.solo(); this.players = [this.me()]; this.resume = m; this.start(); },
+  leave(msg) { this.wait = null; G.saveMatch(); G.cleanup(); HUD.stop(); UI.closeBox(); Net.solo(); this.players = []; this.racing = false; this.resume = null; menuShown(true); UI.go('main'); UI.msg(msg || ''); Sfx.song = 'menu'; },
   start() {
-    if (!Net.isHost || G.state !== 'menu') return; const S = this.set, map = S.map === 'random' ? pick(MAPS).id : S.map;
-    const names = ['Rudy Rysiek', 'Mustang Marek', 'Dzika Dorota', 'Szalony Zenek', 'Kaktus Karol', 'Prochowa Pola', 'Lasso Leon', 'Błyskawica', 'Brudny Bogdan', 'Złota Zośka'].sort(() => Math.random() - 0.5);
-    const racers = this.players.map(p => ({ id: p.id, name: p.name, look: p.look, rel: S.relics ? p.rel : {} })); for (let i = 0; racers.length < MAX_PLAYERS && i < S.bots; i++) racers.push({ id: 'b' + i, name: names[i], look: randomLook(), bot: true });
-    racers.sort(() => Math.random() - 0.5); const cl = CLASS_KEYS.slice().sort(() => Math.random() - 0.5); racers.forEach((r, i) => { r.cls = cl[i % cl.length]; }); const m = { t: 'start', map, laps: +S.laps, chaos: S.chaos, pvp: S.pvp, bosses: S.bosses, test: S.test, racers, at: Net.now() + 7000 }; Net.broadcast(m); this.race(m);
+    if (!Net.isHost || G.state !== 'menu') return; const R = this.resume, S = R ? R.set : this.set, free = MAX_PLAYERS - this.players.length, names = ['Rudy Rysiek', 'Mustang Marek', 'Dzika Dorota', 'Szalony Zenek', 'Kaktus Karol', 'Prochowa Pola', 'Lasso Leon', 'Złota Zośka'].sort(() => Math.random() - 0.5), cl = CLASS_IDS.slice().sort(() => Math.random() - 0.5);
+    const racers = this.players.map(p => ({ id: p.id, uid: p.uid, name: p.name, look: p.look, rel: this.set.relics ? p.rel : {}, s: R?.recs[p.uid] })); if (R) for (const b of R.bots.slice(0, free)) { if (/^b\d$/.test(b?.id)) racers.push({ id: b.id, name: b.name, look: b.look, bot: true, s: b.s }); } else for (let i = 0; i < Math.min(S.bots, free); i++) racers.push({ id: 'b' + i, name: names[i], look: { ...randomLook(), cls: cl[i % 4] }, bot: true });
+    const m = { t: 'start', time: R ? R.time : S.time, set: { target: S.target, limit: S.limit, chaos: S.chaos, pvp: S.pvp, quests: S.quests, test: S.test }, racers, at: R ? Net.now() + 1500 - R.t * 1000 : Net.now() + 7500 }; Net.broadcast({ ...m, racers: racers.map(({ uid, ...r }) => r) }); this.resume = null; this.race(m).then(() => { G.relics = this.set.relics; if (R) { G.recs = { ...R.recs }; for (const p of this.players) delete G.recs[p.uid]; } });
   },
-  async race(m) {
-    menuShown(false); $('#hud').hidden = false; $('#hLoad').hidden = false; document.activeElement?.blur(); await new Promise(r => setTimeout(r, 60));
-    UI.closeBox(); G.begin(m); renderer.compile(G.world.scene, camera); $('#hLoad').hidden = true; if (Net.isHost) this.share();
-  },
-  back() { if (Net.isHost) Net.broadcast({ t: 'tolobby' }); G.cleanup(); HUD.stop(); UI.closeBox(); this.racing = false; menuShown(true); UI.go('lobby'); Sfx.song = 'menu'; if (Net.isHost) this.share(); },
-};
-function busy(b) { for (const s of ['#btnHost', '#btnJoin', '#btnSolo']) $(s).disabled = b; }
+  async race(m) { this.wait = []; menuShown(false); $('#hud').hidden = false; $('#hLoad').hidden = false; document.activeElement?.blur(); await new Promise(r => setTimeout(r, 60)); UI.closeBox(); G.begin(m); renderer.compile(G.world.scene, camera); $('#hLoad').hidden = true; const w = this.wait || []; this.wait = null; for (const x of w) Net.onMessage(...x); if (Net.isHost) this.share(); },
+  back() { if (Net.isHost) { G.saveMatch(); Net.broadcast({ t: 'tolobby' }); } G.cleanup(); HUD.stop(); UI.closeBox(); this.racing = false; this.resume = null; menuShown(true); UI.go('lobby'); Sfx.song = 'menu'; if (Net.isHost) this.share(); },
+};function busy(b) { for (const s of ['#btnHost', '#btnJoin', '#btnSolo', '#btnContinue']) $(s).disabled = b; }
 function menuShown(v) { for (const e of document.querySelectorAll('.menuonly')) e.hidden = !v; }
 
-Net.onJoin = (id, m) => { if (Lobby.players.some(p => p.id === id)) return; Lobby.players.push({ id, name: cleanName(m.name), look: cleanLook(m.look), rel: cleanRel(m.rel) }); Sfx.play('neigh'); Lobby.share(); };
+Net.onJoin = (id, m) => {
+  if (Lobby.players.some(p => p.id === id)) return; let uid = /^[a-z0-9]{12}$/.test(m.uid) ? m.uid : newUid(); while (Lobby.players.some(p => p.uid === uid)) uid += 'x'; // dwie karty tej samej przeglądarki
+  const p = { id, uid, name: cleanName(m.name), look: cleanLook(m.look), rel: cleanRel(m.rel) }; Lobby.players.push(p); Sfx.play('neigh'); Lobby.share(); G.joinRunning(p);
+};
 Net.onLeave = id => { Lobby.players = Lobby.players.filter(p => p.id !== id); if (G.state !== 'menu') G.removeRacer(id); Net.broadcast({ t: 'left', id }); Lobby.share(); };
-Net.onClosed = () => Lobby.leave('Połączenie z gospodarzem zostało przerwane.');
+Net.onClosed = () => { const me = G.state === 'race' && G.my(), c = me ? Math.floor(me.pts / 20) : 0; if (c) G.pay(c, me.pts / 2); Lobby.leave('Połączenie z gospodarzem zostało przerwane.' + (c ? ` Dostajesz ${c} monet za zdobyte punkty.` : '')); };
 Net.onMessage = (from, m) => {
   if (Net.isHost) {
     if (m.t === 'st') { if (Array.isArray(m.s) && m.s[0] === from) G.unpack(m.s); }
     else if (m.t === 'act') G.onAct(m.a, from);
+    else if (m.t === 'rec') { const r = G.racers.get(from), s = cleanRec(m.s); if (r && s) r.last = s; }
     else if (m.t === 'look') { const p = Lobby.players.find(q => q.id === from); if (p) { p.look = cleanLook(m.look); p.rel = cleanRel(m.rel); Lobby.share(); } }
     return;
   }
+  if (Lobby.wait && !['lobby', 'start'].includes(m.t)) { if (m.t !== 'snap') Lobby.wait.push([from, m]); return; } // świat się jeszcze wczytuje
   switch (m.t) {
     case 'lobby': if (Array.isArray(m.players) && m.set) { Lobby.players = m.players.slice(0, MAX_PLAYERS); Lobby.set = m.set; Lobby.racing = !!m.racing; if (UI.screen === 'lobby') { UI.drawLobby(); Stage.refresh(); } } break;
-    case 'start': if (Array.isArray(m.racers) && m.racers.some(r => r.id === Net.id)) Lobby.race(m); break;
+    case 'start': if (Array.isArray(m.racers) && isNum(m.at) && m.racers.some(r => r.id === Net.id)) Lobby.race(m); break;
     case 'snap': if (G.state !== 'menu' && Array.isArray(m.h)) for (const a of m.h) G.unpack(a); break;
     case 'act': G.onAct(m.a, 'host'); break;
+    case 'tab': G.onTab(m.p); break;
     case 'ev': G.addEvent(m); break;
-    case 'batk': case 'bdead': if (G.state !== 'menu') G.onBossMsg(m); break;
+    case 'quest': if (G.state === 'race') { if (m.off) G.clearQuest(); else G.addQuest(m); } break;
+    case 'add': if (G.state === 'race' && m.d && typeof m.d.id === 'string') { G.addRacer(m.d); HUD.toast(cleanName(m.d.name) + ' dołącza do meczu'); } break;
     case 'end': G.finish(m); break;
     case 'left': if (G.state !== 'menu') G.removeRacer(m.id); break;
     case 'tolobby': if (G.state !== 'menu') Lobby.back(); break;
   }
 };
+addEventListener('pagehide', () => G.saveMatch());
 
-// ----- sterowanie -----
-const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', KeyQ: 'back' };
-addEventListener('keydown', e => {
-  Sfx.init(); if (e.target.matches?.('input,select') || G.state === 'menu') return; if (e.code === 'Escape') { UI.pause(); return; } if (!$('#overlay').hidden) return;
-  const k = KEYS[e.code]; if (k) { if (k === 'jump' && !e.repeat) input.jumpHit = true; input[k] = 1; e.preventDefault(); return; } if (e.repeat || e.ctrlKey || e.metaKey) return;
-  const a = { KeyE: 'item', Enter: 'item', KeyH: 'horn', KeyC: 'dodge', KeyR: 'ability', KeyG: 'swap', KeyZ: 'swap' }[e.code]; if (a) { input[a] = true; e.preventDefault(); }
-  else if (e.code === 'KeyX') { input.attack = 1; input.atkKey = input.attackHit = true; } else if (e.code === 'KeyF') input.hus++; else if (e.code === 'KeyM') toggleSound(); else if (e.code === 'KeyT' && G.test && Net.isHost) UI.testMenu();
-});
-$('#view').addEventListener('pointerdown', e => { if (G.state === 'menu' || !$('#overlay').hidden || e.pointerType === 'touch') return; if (e.button === 0) { input.attack = 1; input.mouse = input.attackHit = true; } else if (e.button === 2) input.dodge = true; });
-addEventListener('pointerup', e => { if (e.button === 0) input.mouse = false; }); addEventListener('contextmenu', e => { if (G.state !== 'menu') e.preventDefault(); });
-addEventListener('wheel', () => { const n = performance.now(); if (G.state !== 'menu' && $('#overlay').hidden && !(input.wheelT > n)) { input.wheelT = n + 220; input.swap = true; } }, { passive: true });
-addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) input[k] = 0; if (e.code === 'KeyX') input.atkKey = false; });
-addEventListener('blur', () => { for (const k of ['up', 'down', 'left', 'right', 'jump', 'back']) input[k] = 0; input.mouse = input.atkKey = false; });
-addEventListener('pointerdown', () => Sfx.init());
-const pad = { prev: {}, used: false };
+// ----- pad -----
+const pad = { prev: {} };
 function readPad() {
   const p = [...(navigator.getGamepads?.() || [])].find(g => g?.connected); if (!p) { input.axis = 0; return; } const b = i => !!p.buttons[i]?.pressed, x = p.axes[0] || 0; input.axis = Math.abs(x) > 0.15 ? -x : 0;
-  const map = [['up', b(0)], ['down', b(1) || b(6)], ['jump', b(5)]]; for (const [k, v] of map) { if (v !== !!pad.prev[k]) { input[k] = v ? 1 : 0; if (v && k === 'jump') input.jumpHit = true; } pad.prev[k] = v; }
-  if (b(2) && !pad.prev.x) input.item = true; pad.prev.x = b(2); for (const [i, k] of [[3, 'ability'], [4, 'dodge'], [15, 'swap'], [13, 'horn']]) { if (b(i) && !pad.prev['b' + i]) input[k] = true; pad.prev['b' + i] = b(i); } if (b(12) && !pad.prev.b12) input.hus++; pad.prev.b12 = b(12); if (b(7) !== !!pad.prev.b7) { input.atkKey = b(7); if (b(7)) { input.attack = 1; input.attackHit = true; } } pad.prev.b7 = b(7);
+  for (const [k, v] of [['up', b(0)], ['down', b(1) || b(6)], ['jump', b(5)]]) { if (v !== !!pad.prev[k]) { input[k] = v ? 1 : 0; if (v && k === 'jump') input.jumpHit = true; } pad.prev[k] = v; }
+  for (const [i, k] of [[2, 'item'], [3, 'ability'], [4, 'dodge'], [15, 'swap'], [13, 'horn']]) { if (b(i) && !pad.prev['b' + i]) input[k] = true; pad.prev['b' + i] = b(i); } if (b(12) && !pad.prev.b12) input.hus++; pad.prev.b12 = b(12); if (b(7) !== !!pad.prev.b7) { input.atkKey = b(7); if (b(7)) { input.attack = 1; input.attackHit = true; } } pad.prev.b7 = b(7);
 }
-
 // ----- pętla -----
 let last = performance.now(), slow = 0, frames = 0, fpsT = 0;
 function frame() {
   requestAnimationFrame(frame); const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; readPad();
-  if (G.state === 'menu') { Stage.draw(dt); return; }
+  if (G.state === 'menu') { Stage.draw(dt); return; } if (G.pausedAt) { if (G.world) Post.render(G.world.scene, camera, G.world.look, G.fx); return; }
   G.tick(dt); if (!G.world) return; G.draw(dt, camera); Post.render(G.world.scene, camera, G.world.look, G.fx); HUD.update(dt);
   // słabszy komputer: sam obniża rozdzielczość, potem wyłącza cienie
   frames++; fpsT += raw; if (fpsT > 3) { const fps = frames / fpsT; G.fps = fps; frames = fpsT = 0; if (fps < 38 && G.t > 3) { if (++slow >= 2) { slow = 0; if (pixelScale > 0.55) { pixelScale -= 0.2; resize(); } else if (G.world.sun.castShadow) G.world.sun.castShadow = false; else Post.off = true; } } else slow = 0; }
 }
-// w ukrytej lub zasłoniętej karcie przeglądarka zatrzymuje rysowanie, a wyścig musi trwać dalej
-steadyInterval(() => { const now = performance.now(); if (G.world && now - last > 150) { const dt = Math.min(0.5, (now - last) / 1000); last = now; G.tick(dt); } }, 50);
+// w ukrytej lub zasłoniętej karcie przeglądarka zatrzymuje rysowanie, a mecz musi trwać dalej
+steadyInterval(() => { const now = performance.now(); if (G.world && !G.pausedAt && now - last > 150) { const dt = Math.min(0.5, (now - last) / 1000); last = now; G.tick(dt); } }, 50);
 steadyInterval(() => Net.heartbeat(), 2000);
 
-UI.init(); Sfx.on = Profile.sound; Sfx.song = 'menu';
-$('#btnHost').onclick = () => Lobby.host(); $('#btnSolo').onclick = () => Lobby.solo(); $('#btnJoin').onclick = () => Lobby.join($('#code').value); $('#code').onkeydown = e => { if (e.key === 'Enter') Lobby.join($('#code').value); };
+Keys.init(); UI.init(); Sfx.on = Profile.sound; Sfx.song = 'menu';
+$('#btnHost').onclick = () => Lobby.host(); $('#btnContinue').onclick = () => Lobby.continue(); $('#btnForget').onclick = () => { Profile.saveMatch(null); UI.drawMain(); }; $('#btnSolo').onclick = () => Lobby.solo(); $('#btnJoin').onclick = () => Lobby.join($('#code').value); $('#code').onkeydown = e => { if (e.key === 'Enter') Lobby.join($('#code').value); };
 $('#btnStart').onclick = () => Lobby.start(); $('#btnLeave').onclick = () => Lobby.leave();
 $('#btnCopy').onclick = async () => { const u = (location.protocol === 'file:' ? GAME_URL : location.origin + location.pathname) + '#' + Net.code; try { await navigator.clipboard.writeText(u); $('#btnCopy').textContent = 'Skopiowano!'; } catch { prompt('Skopiuj link:', u); } setTimeout(() => { $('#btnCopy').textContent = 'Kopiuj link dla kolegów'; }, 2000); };
-$('#optLaps').onchange = e => Lobby.change({ laps: +e.target.value }); $('#optChaos').onchange = e => Lobby.change({ chaos: e.target.value }); $('#optBots').onchange = e => Lobby.change({ bots: +e.target.value }); for (const [s, k] of [['#optPvp', 'pvp'], ['#optBosses', 'bosses'], ['#optRelics', 'relics']]) $(s).onchange = e => Lobby.change({ [k]: e.target.checked }); $('#optTest').onchange = e => Lobby.change({ test: e.target.checked });
+for (const [s, k] of [['#optTarget', 'target'], ['#optLimit', 'limit'], ['#optBots', 'bots']]) $(s).onchange = e => Lobby.change({ [k]: +e.target.value }); $('#optChaos').onchange = e => Lobby.change({ chaos: e.target.value }); for (const [s, k] of [['#optPvp', 'pvp'], ['#optQuests', 'quests'], ['#optRelics', 'relics'], ['#optTest', 'test']]) $(s).onchange = e => Lobby.change({ [k]: e.target.checked });
 applyQuality(); UI.go('main'); frame();
-if (/^#[A-Za-z0-9]{5}$/.test(location.hash)) { $('#code').value = location.hash.slice(1).toUpperCase(); history.replaceState(null, '', location.pathname + location.search); UI.msg('Masz zaproszenie. Wpisz ksywę i kliknij Dołącz.'); }
+if (/^#[A-Za-z0-9]{5}$/.test(location.hash)) { $('#code').value = location.hash.slice(1).toUpperCase(); history.replaceState(null, '', location.pathname + location.search); UI.msg('Masz zaproszenie. Wpisz ksywę, wybierz klasę i kliknij Dołącz.'); }
 document.fonts?.load('40px "Alfa Slab One"');

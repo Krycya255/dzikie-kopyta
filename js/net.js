@@ -3,7 +3,7 @@
 'use strict';
 
 const MAX_PLAYERS = 8;
-const PEER_PREFIX = 'dzikie-kopyta-v2-';
+const PEER_PREFIX = 'dzikie-kopyta-v3-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPRSTUWXYZ23456789';
 
 const Net = {
@@ -124,6 +124,8 @@ const Net = {
   _put(conn, m) { if (conn?.open) { try { conn.send(m); } catch (e) { console.warn('send', e); } } },
   /** Klient -> gospodarz. */
   send(m) { if (this.role === 'client') this._put(this.hostConn, m); },
+  /** Gospodarz -> jeden gracz. */
+  sendTo(id, m) { if (this.isHost) this._put(this.conns.get(id), m); },
   /** Gospodarz -> wszyscy. */
   broadcast(m, except) { if (this.isHost) for (const [id, c] of this.conns) if (id !== except) this._put(c, m); },
 

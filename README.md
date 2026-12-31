@@ -1,6 +1,6 @@
 # Dzikie Kopyta 🐴
 
-Wyścigi koni na przeklętym Dzikim Zachodzie, do 8 graczy: walka, uniki, klasy, bossowie i chaotyczne zdarzenia.
+Rycerz, kowboj, samuraj i pirat z głębin walczą o punkty w otwartym świecie Dzikiego Zachodu. Do 8 graczy.
 
 ## [▶ ZAGRAJ](https://krycya255.github.io/dzikie-kopyta/)
 
@@ -9,38 +9,51 @@ Nic nie trzeba instalować. Wystarczy Chrome, Edge albo Firefox na komputerze.
 ## Jak zagrać z kolegami
 
 1. Jedna osoba klika **Załóż pokój**, a potem **Kopiuj link dla kolegów** i wysyła link.
-2. Koledzy otwierają link i klikają **Dołącz** (albo wpisują 5-znakowy kod pokoju).
-3. Gospodarz wybiera mapę i klika **Start wyścigu**. Wolne miejsca zajmują boty.
+2. Koledzy otwierają link, wybierają klasę i klikają **Dołącz** (albo wpisują 5-znakowy kod pokoju).
+3. Gospodarz ustawia zasady i klika **Zaczynamy**. Wolne miejsca zajmują boty. Można też dołączyć w trakcie meczu.
 
-Gospodarz musi mieć grę otwartą przez cały czas. Gdy ją zamknie, pokój znika.
+Gospodarz musi mieć grę otwartą przez cały czas. Gdy ją zamknie, pokój znika, ale mecz da się później wznowić.
 
 **Ktoś nie może się połączyć?** Gracze łączą się ze sobą bezpośrednio, a niektóre sieci (szkolne, firmowe, komórkowe, VPN) to blokują. Pomaga wyłączenie VPN, inna sieć albo założenie pokoju przez kogoś innego.
 
+## Zasady
+
+Wygrywa, kto pierwszy uzbiera ustaloną liczbę punktów (domyślnie 2000).
+
+- **Punkty** dają przesyłki między tablicami, wyzwania dla wszystkich (gonitwa, skarb, złota podkowa, list gończy), walka i popisy.
+- **Monety** z mapy wydajesz w saloonie, barach, u kowala, w kasynie, zbrojowni, herbaciarni i u wiedźmy. Zatrzymaj się w kolorowym kręgu i wybierz towar.
+- **HUS w rytm:** klikaj, gdy obręcz zaciśnie się na podkowie. Równa seria przyspiesza konia, klikanie na oślep ją psuje.
+
+| Klasa | Broń | Umiejętność |
+| --- | --- | --- |
+| Rycerz | miecz, kopia | wir z mieczem o dużym zasięgu |
+| Kowboj | dwa rewolwery, obrzyn | lasso |
+| Samuraj | katana, długi łuk | wymuszony pojedynek na refleks; wygrana daje duże przyspieszenie |
+| Pirat z głębin | kordelas, pistolet skałkowy | fala, na której pędzi szybciej i zmywa rywali |
+
 ## Sterowanie
+
+Wszystko poza Esc i cyframi można zmienić w menu **Klawisze** albo w pauzie.
 
 | Klawisz | Działanie |
 | --- | --- |
 | WSAD / strzałki | jazda |
 | Spacja | skok; przytrzymana w zakręcie: drift, w powietrzu: szybowanie |
+| F | HUS w rytm |
 | C / prawy przycisk myszy | unik: ze skrętem przewrót, bez skrętu wślizg, w powietrzu salto |
 | X / lewy przycisk myszy | atak |
-| G / kółko myszy | zmiana broni: szabla, rewolwer, obrzyn |
 | R | umiejętność klasy |
-| F | HUS! Im szybciej klikasz, tym szybciej biegnie koń |
-| E / Enter | użyj przedmiotu |
+| G / kółko myszy | zmiana broni, a w sklepie towaru |
+| E / Enter | użyj przedmiotu, a w sklepie kup |
+| 1-4 | zakup w sklepie |
 | Q / H | spójrz za siebie / klakson |
 | M / Esc | dźwięk / pauza |
 
-Działa też pad (opis w grze). Gaz wciśnięty tuż przed „GO!” daje lepszy start.
+Działa też pad (opis w menu Klawisze).
 
-## Co jest w grze
+## Zapis postępu
 
-- **Uniki.** Czerwony pierścień wokół konia zaciska się tuż przed trafieniem. Dobrze wymierzony unik chroni przed ciosem i daje turbo.
-- **8 klas**, losowanych na starcie. Każda ma własną umiejętność i premię.
-- **Pojedynki.** Czekaj na sygnał, potem strzelaj. Przegrany leci do tyłu, wygrany dostaje turbo.
-- **3 bossowie:** Sędzia Popiołów, Ta, Która Śni pod Saloonem i Wielebny Bestia.
-- **15 zdarzeń**, między innymi UFO, tornado, pociąg widmo, bizony, burza piaskowa i wyrwa do piekła.
-- **Relikty ze skrzyń** wzmacniają gracza na stałe. Gospodarz może je wyłączyć w pokoju, tak samo jak walkę i bossów.
+Monety, poziom, skiny, relikty, klawisze i niedokończony mecz zapisują się same w przeglądarce. Do meczu wracasz przyciskiem **Kontynuuj mecz**. W menu **Zapis gry** jest kod do zrobienia kopii albo przeniesienia postępu na inny komputer.
 
 ## Rozwijanie gry
 
@@ -48,21 +61,24 @@ Zwykły JavaScript, bez kompilacji. Aby uruchomić grę lokalnie, pobierz repozy
 
 | Plik | Co zawiera |
 | --- | --- |
+| `js/land.js` | mapa: lokacje, drogi, teren, pory dnia |
+| `js/world.js` | budynki, dekoracje, sklepy i tablice w świecie |
+| `js/classes.js` | klasy, broń, uniki, umiejętności, rytm HUS |
+| `js/riders.js` | wygląd czterech klas i ich broni |
+| `js/duel.js` | pojedynek samuraja |
+| `js/rules.js` | punkty, sklepy, przesyłki, wyzwania |
 | `js/events.js` | zdarzenia; na górze pliku jest opis, jak dodać nowe |
-| `js/bosses.js` | bossowie i nowsze zdarzenia |
-| `js/combat.js` | broń, klasy, uniki, pojedynki, styl |
-| `js/data.js` | jeźdźcy, skiny, czapki, efekty, klaksony i relikty |
-| `js/gfx.js` | materiały, niebo i efekty graficzne |
-| `js/horse.js` | wygląd koni, jeźdźców, czapek i efektów |
-| `js/track.js` | mapy (`MAPS`) i dekoracje |
-| `js/game.js` | fizyka, przedmioty, boty, przebieg wyścigu |
+| `js/game.js` | fizyka, przedmioty, boty, przebieg i zapis meczu |
+| `js/data.js` | skiny, relikty i zapis gracza |
+| `js/keys.js` | klawisze |
+| `js/horse.js`, `js/gfx.js`, `js/audio.js` | konie, efekty graficzne, dźwięk |
 | `js/net.js` | połączenia między graczami (WebRTC przez PeerJS) |
-| `js/ui.js`, `js/main.js` | menu, stajnia, kasyno, lobby, sterowanie |
+| `js/ui.js`, `js/main.js` | menu, ekran gry, pokój, pętla gry |
 
-**Test zdarzeń:** zaznacz w pokoju „Tryb testowy” i w trakcie wyścigu wciśnij T.
+**Test zdarzeń:** zaznacz w pokoju „Tryb testowy” i w trakcie meczu wciśnij T.
 
 Po zmianach wyślij je na gałąź `main`. Strona gry zaktualizuje się sama po około minucie. Wszyscy gracze w pokoju muszą mieć tę samą wersję, więc po aktualizacji odświeżcie stronę.
 
-Monety w grze zdobywa się tylko w wyścigach. Nie mają nic wspólnego z prawdziwymi pieniędzmi.
+Monety zdobywa się tylko w grze. Nie mają nic wspólnego z prawdziwymi pieniędzmi.
 
 Biblioteki: [three.js](https://threejs.org) i [PeerJS](https://peerjs.com), obie na licencji MIT.
