@@ -27,17 +27,12 @@ const Sfx = {
   v: 1,
   play(n, vol = 1) { if (!this.ctx || !this.on || this.ctx.state !== 'running') return; this.v = vol; (SOUNDS[n] || HORNS[n])?.(this); this.v = 1; },
   at(n, x, z) { const d = Math.hypot(x - this.listener.x, z - this.listener.z), v = 1 - d / 95; if (v > 0.03) this.play(n, v * v); },
-  /** Uderzenie rytmu HUS: co drugi takt muzyki. phase 0..1 = droga do następnego uderzenia. */
-  beat() {
-    const period = 60 / RACE_SONG.bpm * 2, on = this.ctx?.state === 'running' && this.song === 'race' && this.b0 !== undefined && this.ctx.currentTime - this.b0 < period * 2, u = on ? (this.ctx.currentTime - this.b0) / period + this.b0n : performance.now() / 1000 / period, n = Math.floor(u); return { period, n, phase: u - n };
-  },
   _music() {
     const c = this.ctx; if (!c || !this.song || c.state !== 'running') { if (c) this.next = c.currentTime + 0.1; return; }
     if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.15) {
-      const S = this.song === 'race' ? RACE_SONG : MENU_SONG, i = this.step % (S.bass.length * 8), at = this.next - c.currentTime, st = 60 / S.bpm / 4, hz = n => 440 * Math.pow(2, (n - 69) / 12); this.v = 1;
+      const S = this.song === 'race' ? RACE_SONG : this.song === 'boss' ? BOSS_SONG : MENU_SONG, i = this.step % (S.bass.length * 8), at = this.next - c.currentTime, st = 60 / S.bpm / 4, hz = n => 440 * Math.pow(2, (n - 69) / 12); this.v = 1;
       const root = S.bass[Math.floor(i / 8)], b = i % 8;
-      if (S.fast && b === 0) { this.b0 = this.next; this.b0n = this.step / 8; this.tone(120, 42, 0.2, 'sine', 0.9, at, this.music); this.tone(620, 560, 0.05, 'triangle', 0.35, at, this.music); }
       if (b === 0 || b === 4) this.tone(hz(root + (b ? 7 : 0)), hz(root + (b ? 7 : 0)), 0.22, 'triangle', 0.5, at, this.music);
       if (b === 2 || b === 6 || (S.fast && b % 2 === 1)) for (const k of S.minor ? [12, 15, 19] : [12, 16, 19]) this.tone(hz(root + k), hz(root + k), 0.07, 'sawtooth', b % 2 ? 0.03 : 0.08, at, this.music);
       const m = S.mel[i % S.mel.length]; if (m) this.tone(hz(m), hz(m) * 1.004, S.fast ? 0.2 : 0.42, S.lead, 0.2, at, this.music);
@@ -49,6 +44,11 @@ const RACE_SONG = {
   bpm: 132, fast: true, minor: true, lead: 'square', bass: [45, 45, 43, 43, 41, 41, 40, 40, 45, 45, 48, 43, 41, 43, 45, 45],
   mel: [69, 0, 0, 72, 0, 0, 76, 0, 74, 0, 72, 0, 69, 0, 0, 0, 67, 0, 0, 71, 0, 0, 74, 0, 72, 0, 71, 0, 67, 0, 0, 0, 65, 0, 0, 69, 0, 0, 72, 0, 71, 0, 69, 0, 65, 0, 0, 0, 64, 0, 68, 0, 71, 0, 74, 0, 72, 71, 68, 0, 64, 0, 0, 0,
     81, 0, 0, 79, 0, 76, 0, 0, 72, 0, 74, 0, 76, 0, 0, 0, 79, 0, 0, 76, 0, 72, 0, 0, 74, 0, 71, 0, 67, 0, 0, 0, 69, 0, 72, 0, 77, 0, 76, 0, 74, 0, 71, 0, 74, 0, 0, 0, 72, 0, 71, 0, 69, 0, 0, 0, 69, 0, 0, 0, 0, 0, 0, 0],
+};
+const BOSS_SONG = {
+  bpm: 152, fast: true, minor: true, lead: 'sawtooth', bass: [38, 38, 39, 38, 38, 38, 44, 43, 38, 38, 39, 41, 34, 34, 33, 33],
+  mel: [62, 0, 62, 0, 63, 0, 62, 0, 68, 0, 0, 0, 67, 0, 0, 0, 63, 0, 63, 0, 65, 0, 63, 0, 62, 0, 0, 0, 0, 0, 0, 0, 62, 0, 62, 0, 65, 0, 68, 0, 74, 0, 0, 73, 0, 0, 70, 0, 68, 0, 67, 0, 68, 0, 67, 0, 63, 0, 62, 0, 61, 0, 0, 0,
+    74, 0, 0, 0, 75, 0, 0, 0, 74, 0, 70, 0, 68, 0, 0, 0, 72, 0, 0, 0, 70, 0, 68, 0, 67, 0, 63, 0, 65, 0, 0, 0, 70, 0, 0, 0, 69, 0, 0, 0, 68, 0, 0, 0, 67, 0, 0, 0, 61, 0, 64, 0, 67, 0, 70, 0, 73, 0, 70, 0, 67, 0, 64, 0],
 };
 const MENU_SONG = {
   bpm: 84, fast: false, minor: true, lead: 'sine', bass: [38, 38, 41, 36, 38, 38, 33, 38],
@@ -67,11 +67,8 @@ const SOUNDS = {
   bell: s => { for (const [f, v] of [[440, 0.3], [881, 0.16], [1213, 0.1], [1764, 0.06]]) s.tone(f, f * 0.995, 1.7, 'sine', v); },
   bell2: s => { s.tone(1480, 1470, 0.35, 'sine', 0.25); s.tone(2960, 2950, 0.2, 'sine', 0.12); },
   grind: s => { s.noise(0.3, 3800, 6, 0.35, 0, 'bandpass', 4600); s.tone(1300, 1420, 0.25, 'sawtooth', 0.03); },
-  gong: s => { for (const [f, v] of [[98, 0.5], [147, 0.3], [233, 0.2], [349, 0.12]]) s.tone(f, f * 0.98, 2.6, 'sine', v); s.noise(1.6, 900, 2, 0.35, 0, 'bandpass', 250); },
-  drum: s => { s.tone(105, 45, 0.35, 'sine', 0.9); s.noise(0.12, 500, 1, 0.5); },
-  slash: s => { s.noise(0.35, 2500, 3, 0.9, 0, 'bandpass', 7000); s.tone(2700, 1500, 0.5, 'triangle', 0.14); s.noise(0.3, 600, 1, 0.6, 0.1, 'lowpass', 90); },
-  wave: s => { s.noise(1.8, 500, 1, 0.8, 0, 'bandpass', 1500); s.noise(1.6, 3000, 1, 0.25, 0.3, 'highpass'); s.tone(70, 45, 1.2, 'sine', 0.4); },
-  arrow: s => { s.noise(0.25, 2600, 4, 0.4, 0, 'bandpass', 900); s.tone(300, 140, 0.12, 'triangle', 0.3); },
+  squelch: s => { s.noise(0.45, 700, 3, 0.9, 0, 'bandpass', 160); s.tone(120, 45, 0.4, 'sine', 0.5); },
+  roar: s => { s.tone(95, 48, 1.3, 'sawtooth', 0.35); s.tone(101, 44, 1.4, 'sawtooth', 0.3); s.tone(63, 38, 1.4, 'square', 0.2); s.noise(1.2, 700, 2, 0.6, 0, 'bandpass', 180); },
   victory: s => { [293, 349, 440, 587].forEach((f, i) => { s.tone(f, f, 1.9 - i * 0.25, 'triangle', 0.22, i * 0.22); s.tone(f / 2, f / 2, 1.9 - i * 0.25, 'sawtooth', 0.06, i * 0.22); }); },
   chest: s => { s.noise(0.5, 300, 2, 0.6, 0, 'bandpass', 900); s.tone(140, 210, 0.45, 'sawtooth', 0.1); },
   hoof: s => { s.noise(0.05, 700, 2, 0.12, 0, 'bandpass'); s.tone(130, 70, 0.05, 'sine', 0.16); },

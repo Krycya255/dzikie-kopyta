@@ -22,6 +22,9 @@ const SKINS = {
   gold: { paint: () => (x, y, z) => pick2(['#ffcf3f', '#f2b01e', '#ffe07a'], x, y, z), mat: () => hideMat({ roughness: 0.24, metalness: 1, emissive: 0x2a1800 }) },
   galaxy: { paint: () => (x, y, z) => { const h = hash2(x * 97, z * 113 + y * 71); return h > 0.93 ? '#ffffff' : h > 0.86 ? '#ff9ff0' : noise2(x * 3 + 5, z * 2.4 + y * 2) > 0.5 ? '#4b1f8f' : '#160a3d'; }, mat: () => hideMat({ roughness: 0.4, emissive: 0x1a0a3a }) },
   disco: { paint: () => (x, y, z) => pick2(['#ffffff', '#bdbdbd', '#8d8d8d'], x, y, z), mat: () => hideMat({ roughness: 0.2, metalness: 0.7 }), tick: (m, t) => { m.color.setHSL((t * 0.35) % 1, 0.9, 0.6); m.emissive.setHSL((t * 0.35) % 1, 0.9, 0.12); } },
+  // tylko dla bossów
+  ash: { paint: () => (x, y, z, p) => { const n = noise2(x * 4 + 3, z * 3 + y * 4); return p === 'hoof' ? '#ff7a1a' : n > 0.66 ? '#ff5a12' : n > 0.6 ? '#7a2408' : pick2(['#2b2725', '#37312e', '#1f1c1b'], x, y, z); }, mat: () => hideMat({ roughness: 0.8, emissive: 0x240800 }) },
+  beast: { paint: () => (x, y, z, p) => (p === 'hoof' ? '#d9ccb0' : p === 'head' ? pick2(['#cfc2a4', '#b9a988', '#ddd2b8'], x, y, z) : noise2(x * 5, z * 4 + y * 5) > 0.68 ? '#6e1d1a' : pick2(['#2c2420', '#3b302a', '#201a18'], x, y, z)), mat: () => hideMat({ roughness: 0.95 }) },
 };
 const mixHex = (a, b, t) => { const c = new THREE.Color(a); c.lerp(new THREE.Color(b), t); return '#' + c.getHexString(); };
 function pick2(arr, x, y, z) { return arr[Math.floor(hash2(x * 83 + y * 31, z * 71 + y * 17) * arr.length)]; }
@@ -57,14 +60,63 @@ const TRAILS = {
   rainbow: { col: ['#ff3b3b', '#ff9a2b', '#ffe83b', '#3bdc5a', '#3b9bff', '#a34bff'], up: 0.6, size: 0.34, rate: 1.5 },
 };
 
+/** Jeźdźcy. Wszyscy są darmowi. cloth = kolor koszuli wybrany w stajni. */
+const RIDERS = {
+  cowboy: { skin: '#d99a6c', hair: '#3a2416', hat: 'cowboy', beard: 1, scarf: '#a83228' },
+  cowgirl: { skin: '#e6b08c', hair: '#a8461f', hat: 'cowboy', slim: 1, braid: 1, scarf: '#d9a02b' },
+  tomoe: { skin: '#e3b48f', hair: '#15110f', hat: 'band', slim: 1, tail: 1, armor: 1 },
+  sarnai: { skin: '#cf9468', hair: '#17110e', hat: 'fur', slim: 1, braid: 2, trim: '#d9a441' },
+  mei: { skin: '#ecc4a2', hair: '#120e0d', hat: 'pin', slim: 1, tail: 1, robe: 1, trim: '#e8dcc6' },
+  hana: { skin: '#e9bd98', hair: '#17110f', hat: 'gat', slim: 1, braid: 1, robe: 1, trim: '#f3ead9' },
+  preacher: { skin: '#c98d63', hair: '#8d8a86', hat: 'flat', beard: 2, trim: '#f3ead9' },
+  undead: { skin: '#cfc4a4', hair: '#2a211c', hat: 'hood', skull: 1 },
+};
+function buildRider(body, arm, l, f) {
+  const R = RIDERS[l.body], r = new GB(), a = new GB(), c = l.rider, dk = shade(c, -0.4), sl = R.slim ? 0.86 : 1, hip = lerp(1, f, 0.7);
+  const up = (g, rings, seg, col, x, y, z, rx = 0, ry = 0, rz = 0) => g.add(loft(rings, seg, 3), col, M(x, y, z, rx, ry, rz).multiply(M(0, 0, 0, -Math.PI / 2)));
+  const pants = R.robe ? dk : '#2f3b52';
+  for (const s of [-1, 1]) {
+    up(r, [[-0.02, 0, 0.1, 0.11], [0.26, 0, 0.1, 0.1], [0.5, 0, 0.075, 0.08]], 8, pants, s * 0.14 * hip, 0.05, 0.02, 1.35, s * 0.75, 0);
+    up(r, [[-0.5, 0, 0.05, 0.06], [-0.2, 0, 0.075, 0.085], [0.03, 0, 0.08, 0.08]], 8, pants, s * 0.44 * hip, 0, 0.32); r.box(0.13, 0.12, 0.3, '#2c1a10', s * 0.44 * hip, -0.52, 0.38); up(r, [[-0.5, 0, 0.075, 0.08], [-0.2, 0, 0.09, 0.1]], 8, '#3a2214', s * 0.44 * hip, 0, 0.32);
+  }
+  up(r, [[0, 0, 0.19 * sl, 0.14], [0.16, 0, 0.17 * sl, 0.125], [0.36, 0, 0.22 * sl, 0.16], [0.5, 0, 0.21 * sl, 0.13], [0.58, 0, 0.09, 0.08]], 12, c, 0, 0.02, 0, 0.14);
+  r.cyl(0.18 * sl, 0.2 * sl, 0.09, 12, '#3a2214', 0, 0.09, 0.01); r.box(0.09, 0.08, 0.04, '#c9a24a', 0, 0.09, 0.15);
+  if (R.robe) { for (const s of [-1, 1]) up(r, [[-0.5, 0, 0.2, 0.2], [-0.2, 0, 0.17, 0.2], [0.05, 0, 0.12, 0.13]], 9, dk, s * 0.32 * hip, 0.02, 0.1); r.box(0.05, 0.4, 0.02, R.trim, 0.06, 0.34, 0.19, 0.14, 0, 0.45); r.box(0.05, 0.4, 0.02, R.trim, -0.06, 0.34, 0.19, 0.14, 0, -0.45); r.cyl(0.19, 0.2, 0.13, 12, R.trim, 0, 0.12, 0.01); }
+  if (R.armor) { for (let i = 0; i < 4; i++) { r.box(0.42 - i * 0.02, 0.07, 0.31, i % 2 ? '#8f1f1c' : '#26201f', 0, 0.42 - i * 0.09, 0.06 - i * 0.012, 0.14); for (const s of [-1, 1]) r.box(0.2, 0.08, 0.26, i % 2 ? '#8f1f1c' : '#26201f', s * (0.29 + i * 0.02), 0.52 - i * 0.075, 0.07, 0, 0, -s * 0.25); } }
+  if (R.trim && !R.robe) { r.cyl(0.13, 0.17, 0.08, 12, R.trim, 0, 0.6, 0.08); r.box(0.06, 0.42, 0.02, R.trim, 0.03, 0.34, 0.185, 0.14); }
+  if (R.scarf) { r.cyl(0.1, 0.16, 0.1, 10, R.scarf, 0, 0.61, 0.08); r.cone(0.11, 0.18, 4, R.scarf, 0, 0.53, 0.19, Math.PI + 0.2); }
+  // lewa ręka trzyma wodze
+  up(r, [[-0.3, 0, 0.055, 0.06], [0, 0, 0.075, 0.08]], 8, c, 0.25 * sl, 0.5, 0.07, -0.55, 0, 0.12); up(r, [[-0.28, 0, 0.04, 0.045], [0, 0, 0.055, 0.06]], 8, c, 0.28 * sl, 0.25, 0.22, -1.35, 0, -0.3); r.ico(0.06, '#4a2f1c', 0.2, 0.2, 0.5, 1, 1);
+  // głowa
+  const H = [[-0.13, 0.015, 0.065, 0.075], [-0.07, 0.0, 0.095, 0.115], [0.04, 0, 0.115, 0.13], [0.14, 0.01, 0.105, 0.12], [0.2, 0.015, 0.05, 0.06]]; r.cyl(0.06, 0.07, 0.14, 9, R.skin, 0, 0.62, 0.07);
+  up(r, H, 14, R.skin, 0, 0.79, 0.1); r.cone(0.028, 0.08, 5, shade(R.skin, -0.08), 0, 0.79, 0.235, 0.25);
+  for (const s of [-1, 1]) { r.ico(R.skull ? 0.036 : 0.017, '#150e0c', s * 0.045, 0.82, 0.215, 1, 1); if (!R.skull) r.box(0.045, 0.012, 0.015, shade(R.hair, -0.1), s * 0.047, 0.853, 0.22, 0, 0, s * 0.08); r.ico(0.03, R.skin, s * 0.115, 0.79, 0.09, [0.5, 1, 0.8], 1); }
+  r.box(0.055, 0.012, 0.015, R.skull ? '#150e0c' : shade(R.skin, -0.35), 0, 0.725, 0.215);
+  if (R.beard) { r.box(0.1, 0.025, 0.03, R.hair, 0, 0.745, 0.222); if (R.beard > 1) r.cone(0.075, 0.2, 7, R.hair, 0, 0.63, 0.17, Math.PI - 0.25); }
+  if (!R.skull) up(r, [[-0.1, -0.03, 0.09, 0.08], [0.02, -0.02, 0.125, 0.125], [0.14, 0.005, 0.12, 0.13], [0.215, 0.01, 0.06, 0.07]].map(q => [q[0], -q[1] + 0.022, q[2], q[3]]), 14, R.hair, 0, 0.8, 0.09);
+  if (R.tail) up(r, [[-0.62, -0.12, 0.02, 0.02], [-0.4, -0.1, 0.06, 0.05], [-0.15, -0.05, 0.065, 0.055], [0.02, 0.02, 0.04, 0.04]].map(q => [q[0], -q[1], q[2], q[3]]), 8, R.hair, 0, 0.88, -0.06, 0.25);
+  if (R.braid) for (const s of R.braid > 1 ? [-1, 1] : [0]) for (let i = 0; i < 6; i++) r.ico(0.045 - i * 0.003, i === 5 ? '#b3261e' : R.hair, s * 0.13, 0.7 - i * 0.075, (s ? 0.1 : -0.05) - (s ? 0 : i * 0.012), [1, 1.1, 1], 1);
+  const hat = { cowboy: () => { r.cyl(0.29, 0.28, 0.025, 18, '#4a2f1b', 0, 0.9, 0.08); r.cyl(0.24, 0.27, 0.05, 18, '#4a2f1b', 0, 0.92, 0.08); r.cyl(0.095, 0.14, 0.17, 12, '#573820', 0, 1.0, 0.08); r.cyl(0.143, 0.146, 0.035, 12, dk, 0, 0.945, 0.08); }, flat: () => { r.cyl(0.27, 0.27, 0.022, 18, '#171415', 0, 0.9, 0.08); r.cyl(0.13, 0.135, 0.13, 14, '#1e1a1b', 0, 0.97, 0.08); },
+    band: () => { r.cyl(0.128, 0.128, 0.035, 14, '#efe6d2', 0, 0.87, 0.09); r.cyl(0.03, 0.03, 0.02, 8, '#b3261e', 0, 0.87, 0.225, Math.PI / 2); }, fur: () => { r.cyl(0.15, 0.155, 0.09, 14, '#6b4a30', 0, 0.9, 0.08); r.cone(0.125, 0.24, 12, c, 0, 1.05, 0.08); r.ico(0.03, R.trim, 0, 1.18, 0.08, 1, 1); },
+    pin: () => { r.ico(0.075, R.hair, 0, 1.03, 0.05, 1, 1); r.box(0.26, 0.015, 0.015, '#d9b04a', 0, 1.03, 0.05, 0, 0, 0.2); r.ico(0.022, '#4db38a', 0.13, 1.055, 0.05, 1, 1); }, gat: () => { r.cyl(0.3, 0.3, 0.012, 22, '#141214', 0, 0.91, 0.08); r.cyl(0.085, 0.11, 0.19, 14, '#1b181b', 0, 1.0, 0.08); r.cyl(0.115, 0.117, 0.03, 14, dk, 0, 0.93, 0.08); },
+    hood: () => { up(r, [[-0.22, -0.05, 0.2, 0.17], [0, -0.03, 0.155, 0.13], [0.17, 0, 0.14, 0.13], [0.26, 0.03, 0.04, 0.05]].map(q => [q[0], -q[1] + 0.03, q[2], q[3]]), 14, shade(c, -0.5), 0, 0.8, 0.06); } }; hat[R.hat]();
+  const m = r.mesh(MATH, 1); body.add(m);
+  // prawa ręka z bronią
+  up(a, [[-0.27, 0, 0.058, 0.062], [0.02, 0, 0.08, 0.085]], 8, c, 0, 0, 0); up(a, [[-0.27, 0, 0.042, 0.046], [0, 0, 0.056, 0.06]], 8, c, 0, -0.25, 0.01, -0.25); a.ico(0.06, '#4a2f1c', 0, -0.52, 0.08, 1, 1); arm.add(a.mesh(MATH, 1));
+  const hand = new THREE.Group(); hand.position.set(0, -0.53, 0.09); arm.add(hand); const st = '#c3cad0', W = {};
+  let g = new GB(); g.box(0.035, 0.07, 1.05, st, 0, 0, 0.66); g.cone(0.045, 0.16, 4, st, 0, 0, 1.26, Math.PI / 2, 0, 0); g.box(0.05, 0.24, 0.05, '#b58a35', 0, 0, 0.12); g.cyl(0.025, 0.025, 0.24, 7, '#3a2214', 0, 0, -0.02, Math.PI / 2); W.sword = g.mesh(METAL);
+  g = new GB(); g.box(0.05, 0.36, 0.055, '#5a6067', 0, -0.2, 0.06); g.cyl(0.055, 0.055, 0.12, 8, '#474c52', 0, -0.06, 0.05); g.box(0.045, 0.07, 0.17, '#5b3520', 0, 0.02, -0.06, 0.4); W.gun = g.mesh(METAL);
+  g = new GB(); for (const s of [-1, 1]) g.cyl(0.035, 0.035, 0.72, 8, '#4a5056', s * 0.036, -0.4, 0.06); g.box(0.08, 0.3, 0.1, '#5b3520', 0, 0.02, 0.02); g.box(0.09, 0.16, 0.08, '#6b4025', 0, -0.32, 0.03); W.shot = g.mesh(METAL);
+  for (const k in W) { W[k].visible = false; hand.add(W[k]); } return W;
+}
 const MATH = detail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), { scale: 1.6, bump: 0.008, amp: 0.3 });
 const METAL = detail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.75 }), { scale: 1.6, bump: 0.004, amp: 0.25 });
 for (const m of [MATH, METAL]) m.shared = true;
 
 class HorseModel {
-  /** mode: false = koń z jeźdźcem, true = koniobandyta */
+  /** mode: false = koń z jeźdźcem, true = koniobandyta, 'bare' = sam koń (bossowie) */
   constructor(look, mode = false) {
-    const l = this.look = cleanLook(look), S = SKINS[l.skin], paint = S.paint(l), bandit = mode === true, bare = false;
+    const l = this.look = cleanLook(look), S = SKINS[mode === 'bare' ? look.skin : l.skin], paint = S.paint(l), bandit = mode === true, bare = mode === 'bare';
     this.skinMat = S.mat ? S.mat() : hideMat();
     this.tick = S.tick; this.phase = Math.random() * 6; this.t = Math.random() * 10; this.spinA = 0;
     const part = p => (x, y, z) => paint(x, y, z, p);
@@ -137,7 +189,7 @@ class HorseModel {
 
     // jeździec, skrzydła do szybowania, aura
     if (!mode) {
-      this.rider = grp(B, 0, top + 0.1, -0.05); this.arm = grp(this.rider, -0.25, 0.5, 0.07); this.arm.rotation.order = 'YXZ'; this.weapons = buildRider(this, l, f, top);
+      this.rider = grp(B, 0, top + 0.1, -0.05); this.arm = grp(this.rider, -0.25 * (RIDERS[l.body].slim ? 0.88 : 1), 0.5, 0.07); this.arm.rotation.order = 'YXZ'; this.weapons = buildRider(this.rider, this.arm, l, f);
       this.wings = [-1, 1].map(s => { const w = new GB(), c = shade(l.saddle, -0.3), P = [[0, 0, 0.5], [1.5, 0.35, 0.35], [2.5, 0.1, -0.35], [1.7, 0, -0.55], [0.9, -0.05, -0.7], [0, -0.05, -0.6]].map(p => [p[0] * s, p[1], p[2]]); for (let i = 1; i < P.length - 1; i++) { w.tri(P[0], P[i], P[i + 1], shade(c, i * 0.05)); w.tri(P[0], P[i + 1], P[i], shade(c, i * 0.05)); } for (const i of [1, 2, 3, 4]) { const p = P[i], L = Math.hypot(...p.map((v, k) => v - P[0][k])); const o = new THREE.Object3D(); o.position.set((p[0]) / 2, (p[1]) / 2 + 0.03, (p[2] + 0.5) / 2); o.lookAt(p[0], p[1] + 0.03, p[2]); o.scale.set(0.05, 0.05, L); o.updateMatrix(); w.add(new THREE.BoxGeometry(1, 1, 1), '#3a2214', o.matrix); } const m = w.mesh(MATH); m.position.set(s * 0.3, top - 0.1, -0.1); m.scale.setScalar(0.001); m.visible = false; B.add(m); return m; });
       this.aura = new THREE.Mesh(new THREE.SphereGeometry(1.75, 16, 12), new THREE.MeshBasicMaterial({ color: '#8fd8ff', transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false })); this.aura.position.y = 1.35; this.aura.visible = false; this.tilt.add(this.aura);
     }    // miękki cień pod koniem (widoczny też bez cieni 3D)
@@ -172,13 +224,9 @@ class HorseModel {
     else if (o.trick) { const a = -o.trick * TAU; this.tilt.rotation.x += a; T.y = 1.2 - 1.2 * Math.cos(a); T.z = -1.2 * Math.sin(a); }
     if (o.slide) { T.y -= 0.42; this.tilt.rotation.x -= 0.2; }
     if (this.arm) {
-      for (const k in this.weapons) this.weapons[k].visible = k === o.weapon; const A = this.arm.rotation, sw = o.swing || 0, w = this.weapons[o.weapon], kind = WEAPONS[o.weapon]?.kind;
-      this.whirl = o.whirl ? (this.whirl || 0) + dt * 15 : 0; this.rider.rotation.y = this.whirl; if (this.weapons.long) this.weapons.long.scale.setScalar(damp(this.weapons.long.scale.x, o.whirl ? 1.9 : 1, 12, dt));
-      if (this.beard) this.beard.forEach((b, i) => { b.rotation.x = -0.1 + Math.sin(this.t * 2.6 + i) * 0.16 + k * 0.25; b.rotation.z = Math.sin(this.t * 1.9 + i * 1.7) * 0.2; });
-      if (o.whirl) { A.set(-1.5, -1.2, 0); w.rotation.x = Math.PI / 2; }
-      else if (sw > 0 && kind === 'melee') { const p = 1 - sw; A.set(-1.45, lerp(2.1, -2.1, smooth(0.05, 0.75, p)) * (o.side || 1), 0); w.rotation.x = Math.PI / 2; }
-      else if (kind === 'thrust') { const p = sw > 0 ? Math.sin((1 - sw) * Math.PI) : 0; A.set(-0.95 - p * 0.5, 0, -0.05); w.rotation.x = 0.92 + p * 0.5; w.position.z = p * 1.5; }
-      else { if (kind === 'melee') w.rotation.x = 0; const aim = kind === 'melee' ? -0.75 : sw > 0 ? -1.75 : -1.05; A.set(damp(A.x, aim, 16, dt), damp(A.y, 0, 12, dt), damp(A.z, -0.12, 12, dt)); }
+      for (const k in this.weapons) this.weapons[k].visible = k === o.weapon; const A = this.arm.rotation, sw = o.swing || 0, sword = this.weapons.sword;
+      if (sw > 0 && o.weapon === 'sword') { const p = 1 - sw; A.set(-1.45, lerp(2.1, -2.1, smooth(0.05, 0.75, p)) * (o.side || 1), 0); sword.rotation.x = Math.PI / 2; }
+      else { sword.rotation.x = 0; const aim = o.weapon === 'sword' ? -0.75 : sw > 0 ? -1.75 : -1.05; A.set(damp(A.x, aim, 16, dt), damp(A.y, 0, 12, dt), damp(A.z, -0.12, 12, dt)); }
       const g = this.gl = damp(this.gl || 0, o.glide ? 1 : 0, 12, dt); this.wings.forEach((w, i) => { w.visible = g > 0.03; w.scale.setScalar(Math.max(0.001, g)); w.rotation.z = (i ? 1 : -1) * (Math.sin(this.t * 5) * 0.07 + 0.08); });
       this.aura.visible = !!o.aura; if (o.aura) this.aura.material.color.set(o.aura);
     }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dzikie Kopyta</title>
-<meta name="description" content="Rycerz, kowboj, samuraj i pirat na jednym Dzikim Zachodzie. Otwarty świat, do 8 graczy, w przeglądarce.">
+<meta name="description" content="Chaotyczne wyścigi koni na Dzikim Zachodzie. Do 8 graczy, w przeglądarce.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐴</text></svg>">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Zilla+Slab:wght@500;700&display=swap">
@@ -14,7 +14,7 @@
 <canvas id="view"></canvas>
 
 <div id="top" class="menuonly">
-  <span id="level" class="purse"></span><div class="purse"><i class="coin"></i><b id="coins">0</b></div>
+  <div class="purse"><i class="coin"></i><b id="coins">0</b></div>
   <button id="btnSound" class="small"></button>
   <button id="btnQuality" class="small"></button>
 </div>
@@ -22,14 +22,12 @@
 <main id="panel" class="menuonly">
   <section id="s-main">
     <h1>Dzikie<br>Kopyta</h1>
-    <p class="lead">Rycerz, kowboj, samuraj i pirat walczą o punkty w jednym otwartym świecie. Do 8 graczy.</p>
+    <p class="lead">Wyścigi koni na przeklętym Dzikim Zachodzie. Szable, rewolwery i bossowie, do 8 graczy.</p>
     <label class="field">Twoja ksywa <input id="name" maxlength="14" autocomplete="off" spellcheck="false"></label>
-    <div class="classes"></div>
-    <div id="continue" class="row" hidden><button id="btnContinue" class="big"></button><button id="btnForget" class="small" title="Usuń zapisany mecz" aria-label="Usuń zapisany mecz">✕</button></div>
     <button id="btnHost" class="big">Załóż pokój</button>
     <div class="row"><input id="code" maxlength="5" placeholder="KOD POKOJU" autocomplete="off" spellcheck="false" aria-label="Kod pokoju"><button id="btnJoin">Dołącz</button></div>
     <button id="btnSolo">Graj solo z botami</button>
-    <div class="row"><button data-go="stable">Stajnia</button><button data-go="chests">Skrzynie</button></div><div class="row"><button data-go="slots">Kasyno</button><button data-go="keys">Klawisze</button></div><div class="row"><button data-go="help">Jak grać</button><button data-go="save">Zapis gry</button></div>
+    <div class="row"><button data-go="stable">Stajnia</button><button data-go="chests">Skrzynie</button></div><div class="row"><button data-go="slots">Kasyno</button><button data-go="help">Sterowanie</button></div>
     <p id="msg" role="status"></p>
   </section>
 
@@ -37,23 +35,21 @@
     <h2 id="lobbyTitle">Pokój</h2>
     <div id="invite"><span id="roomCode"></span><button id="btnCopy" class="small">Kopiuj link dla kolegów</button></div>
     <ul id="players"></ul>
-    <div class="classes"></div>
     <fieldset id="settings">
-      <legend>Pora dnia</legend><div id="times"></div>
+      <legend>Mapa</legend><div id="maps"></div>
       <div class="opts">
-        <label>Punkty do wygranej <select id="optTarget"><option value="1000">1000 (krótki)</option><option value="2000" selected>2000 (średni)</option><option value="4000">4000 (długi)</option><option value="8000">8000 (na wieczór)</option></select></label>
-        <label>Limit czasu <select id="optLimit"><option value="0" selected>Bez limitu</option><option value="10">10 minut</option><option value="20">20 minut</option><option value="40">40 minut</option></select></label>
+        <label>Okrążenia <select id="optLaps"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
         <label>Chaos <select id="optChaos"><option value="off">Wyłączony</option><option value="low">Rzadko</option><option value="mid" selected>Często</option><option value="high">Totalny</option></select></label>
-        <label>Boty <select id="optBots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
+        <label>Boty <select id="optBots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option selected>7</option></select></label>
       </div>
       <label class="check"><input type="checkbox" id="optPvp"> Walka między graczami</label>
-      <label class="check"><input type="checkbox" id="optQuests"> Wyzwania dla wszystkich (gonitwa, skarb, podkowa, list gończy)</label>
+      <label class="check"><input type="checkbox" id="optBosses"> Bossowie</label>
       <label class="check"><input type="checkbox" id="optRelics"> Relikty działają (wyłącz, żeby szanse były równe)</label>
       <label class="check"><input type="checkbox" id="optTest"> Tryb testowy: T otwiera listę zdarzeń</label>
     </fieldset>
-    <button id="btnStart" class="big">Zaczynamy</button>
-    <p id="waitHost"></p>
-    <div class="row"><button data-go="stable">Stajnia</button><button data-go="chests">Skrzynie</button></div><div class="row"><button data-go="keys">Klawisze</button><button id="btnLeave">Wyjdź</button></div>
+    <button id="btnStart" class="big">Start wyścigu</button>
+    <p id="waitHost">Gospodarz wybiera mapę i startuje wyścig.</p>
+    <div class="row"><button data-go="stable">Stajnia</button><button data-go="chests">Skrzynie</button></div><div class="row"><button data-go="slots">Kasyno</button><button id="btnLeave">Wyjdź</button></div>
   </section>
 
   <section id="s-stable" hidden>
@@ -68,7 +64,7 @@
     <div id="machine"><div class="reel"><div></div></div><div class="reel"><div></div></div><div class="reel"><div></div></div></div>
     <div id="win" role="status"></div>
     <button id="btnSpin" class="big">Zakręć za 100 <i class="coin"></i></button>
-    <details><summary>Szanse i wygrane</summary><table id="odds"></table><p>Monety dostajesz po meczach. Nie da się ich kupić ani wymienić na pieniądze. Po 6 zakręceniach bez przedmiotu następne na pewno da co najmniej rzadki.</p></details>
+    <details><summary>Szanse i wygrane</summary><table id="odds"></table><p>Monety zdobywasz tylko w wyścigach. Nie da się ich kupić ani wymienić na pieniądze. Po 6 zakręceniach bez przedmiotu następne na pewno da co najmniej rzadki.</p></details>
     <button data-back>Wróć</button>
   </section>
 
@@ -78,79 +74,62 @@
     <div id="chests"></div>
     <div id="chestWin" role="status"></div>
     <ul id="relics"></ul>
-    <p class="note">Skrzynie otwierasz tylko za monety z gry. Prawdziwych pieniędzy tu nie ma.</p>
-    <button data-back>Wróć</button>
-  </section>
-
-  <section id="s-keys" hidden>
-    <h2>Klawisze</h2>
-    <div id="keyBox" class="keybox"></div>
-    <p class="note">Pad: A gaz, B hamulec, RB skok, LB unik, RT atak, X przedmiot, Y umiejętność, krzyżak: góra HUS, prawo broń, dół klakson. Pada nie można przestawić.</p>
-    <button data-back>Gotowe</button>
-  </section>
-
-  <section id="s-save" hidden>
-    <h2>Zapis gry</h2>
-    <p id="saveInfo"></p>
-    <p class="note">Monety, poziom, skiny, relikty, klawisze i niedokończony mecz zapisują się same w tej przeglądarce. Wyczyszczenie jej danych usuwa zapis, więc kod poniżej przyda się jako kopia albo do przeniesienia na inny komputer. Kod nie zawiera niedokończonego meczu.</p>
-    <label class="field">Twój kod zapisu <textarea id="saveCode" readonly rows="3"></textarea></label>
-    <button id="btnCopySave">Kopiuj kod</button>
-    <label class="field">Wczytaj zapis z kodu <textarea id="loadCode" rows="3" spellcheck="false"></textarea></label>
-    <button id="btnLoadSave">Wczytaj i zastąp obecny zapis</button>
-    <p id="saveMsg" class="warn" role="status"></p>
+    <p class="note">Skrzynie otwierasz tylko za monety z wyścigów. Prawdziwych pieniędzy tu nie ma.</p>
     <button data-back>Wróć</button>
   </section>
 
   <section id="s-help" hidden>
-    <h2>Jak grać</h2>
-    <h3>Cel</h3><ul>
-      <li>Wygrywa, kto pierwszy uzbiera ustaloną liczbę punktów.</li>
-      <li>📦 Przesyłki: jedź do tablicy ze znacznika. Oddasz jedną i od razu dostajesz następną. Im dalej, tym więcej punktów.</li>
-      <li>🏁 Wyzwania dla wszystkich dają najwięcej punktów: gonitwa, skarb, złota podkowa i list gończy.</li>
-      <li>⚔️ Punkty dostajesz też za zdjęcie rywala z siodła, wygrany pojedynek, bandytów i popisy.</li>
-      <li>💰 Monety to nie punkty. Wydajesz je w sklepach: zatrzymaj się w kolorowym kręgu.</li>
-    </ul>
-    <h3>Jazda i walka</h3><ul>
-      <li>HUS: klikaj równo, gdy obręcz zaciśnie się na podkowie. Seria trafień przyspiesza konia. Klikanie na oślep ją psuje.</li>
-      <li>Skok przytrzymany w zakręcie daje drift, a w powietrzu szybowanie.</li>
-      <li>Unik ze skrętem to przewrót, bez skrętu wślizg, w powietrzu salto. Salto trzeba skończyć przed lądowaniem.</li>
+    <h2>Sterowanie</h2>
+    <dl id="keys">
+      <dt>W S A D / strzałki</dt><dd>Jazda i skręcanie</dd>
+      <dt>Spacja</dt><dd>Skok. Przytrzymana w zakręcie daje drift, a w powietrzu szybowanie.</dd>
+      <dt>C / prawy przycisk myszy</dt><dd>Unik. Ze skrętem: przewrót w bok. Bez skrętu: wślizg. W powietrzu: salto, które musisz skończyć przed lądowaniem.</dd>
+      <dt>X / lewy przycisk myszy</dt><dd>Atak</dd>
+      <dt>G / kółko myszy</dt><dd>Zmiana broni</dd>
+      <dt>R</dt><dd>Umiejętność klasy</dd>
+      <dt>F</dt><dd>HUS! Klikaj szybko, żeby koń przyspieszył.</dd>
+      <dt>E / Enter</dt><dd>Użyj przedmiotu</dd>
+      <dt>Q, H</dt><dd>Spójrz za siebie, klakson</dd>
+      <dt>M, Esc</dt><dd>Dźwięk, pauza</dd>
+      <dt>Pad</dt><dd>A gaz, B hamulec, RB skok, LB unik, RT atak, X przedmiot, Y umiejętność, krzyżak: góra HUS, prawo broń, dół klakson</dd>
+    </dl>
+    <h3>Jak wygrywać</h3><ul>
       <li>Czerwony pierścień wokół Ciebie zaciska się tuż przed trafieniem. Unik zrobiony, gdy zbieleje, daje turbo.</li>
-      <li>Szyny przy drogach, obręcze za rampami i jazda tuż za rywalem też przyspieszają.</li>
+      <li>Uniki, szabla i szybowanie zużywają wytrzymałość (zielony pasek).</li>
+      <li>Wskocz na szynę z góry, a pojedziesz po niej szybciej niż drogą.</li>
+      <li>Obręcze za rampami i jazda tuż za rywalem dają turbo.</li>
+      <li>Punkty stylu zamieniają się po wyścigu na monety.</li>
     </ul>
-    <h3>Klasy</h3><ul id="classList"></ul>
-    <h3>Sklepy</h3><ul id="shopList"></ul>
-    <h3>Przedmioty ze skrzynek</h3><ul id="itemList"></ul>
-    <h3>Zdarzenia</h3><ul id="eventList"></ul>
+    <h3>Klasy (losowane na starcie)</h3><ul id="classList"></ul>
+    <h3>Przedmioty</h3><ul id="itemList"></ul>
+    <h3>Zdarzenia i bossowie</h3><ul id="eventList"></ul>
     <button data-back>Wróć</button>
   </section>
 </main>
 
 <div id="hud" hidden>
   <div id="hPlace"><b></b><span></span></div>
-  <div id="hMarks"></div>
-  <div id="hInfo"><div id="hPts"><b></b><span></span><div class="bar"><i></i></div></div><div id="hCoins"><i class="coin"></i><b></b></div><div id="hTime"></div></div>
+  <div id="hInfo"><div id="hLap"></div><div id="hTime"></div><div id="hCoins"><i class="coin"></i><b></b></div></div>
   <ol id="hBoard"></ol>
   <div id="hItem"><span></span><small>E</small></div>
-  <div id="hVitals"><div id="hName"></div><div class="bar hp"><i></i><em></em><u></u></div><div class="bar st"><i></i></div><div id="hBuffs"></div></div>
-  <div id="hHus"><em></em><i>🐴</i><small></small><b></b><span></span></div>
+  <div id="hVitals"><div id="hName"></div><div class="bar hp"><i></i><em></em></div><div class="bar st"><i></i></div><div class="bar hus"><i></i><span>HUS! (F)</span></div></div>
   <div id="hWeapon"><span></span><div><b></b><small></small></div></div>
   <div id="hAbility"><i></i><span></span><small>R</small></div>
-  <div id="hLog"></div>
-  <div id="hQuest" hidden><small></small><b></b><p></p></div>
-  <div id="hNear" hidden>Zatrzymaj się, żeby kupować</div>
-  <div id="hShop" hidden></div>
+  <div id="hBoss" hidden><b></b><div class="bar"><i></i><em></em></div></div>
+  <div id="hStyle"><b></b><div id="hLog"></div></div>
   <div id="hClass" hidden></div>
   <div id="hMark"></div>
   <div id="hPerfect"></div>
   <div id="hDied"></div>
   <div id="hDuel" hidden><div class="who"></div><strong></strong><p></p></div>
-  <canvas id="hMap" width="220" height="220"></canvas>
+  <canvas id="hMap" width="200" height="200"></canvas>
   <div id="hEvent"><i></i><div><b></b><span></span></div></div>
   <div id="hChips"></div>
   <div id="hCount"></div>
   <div id="hPrompt"></div>
+  <div id="hWrong">Zła droga!</div>
   <div id="hToasts"></div>
-  <div id="hLoad">Budujemy Dziki Zachód…</div>
+  <div id="hLoad">Siodłamy konie…</div>
 </div>
 
 <div id="overlay" hidden><div id="box"></div></div>
@@ -162,17 +141,13 @@
 <script src="js/net.js"></script>
 <script src="js/gfx.js"></script>
 <script src="js/build.js"></script>
-<script src="js/land.js"></script>
 <script src="js/horse.js"></script>
-<script src="js/riders.js"></script>
-<script src="js/world.js"></script>
+<script src="js/track.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/events.js"></script>
 <script src="js/game.js"></script>
-<script src="js/classes.js"></script>
-<script src="js/duel.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/keys.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/bosses.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>
