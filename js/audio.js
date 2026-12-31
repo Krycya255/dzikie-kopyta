@@ -58,7 +58,6 @@ const SOUNDS = {
   shotgun: s => { s.noise(0.45, 2600, 1, 1, 0, 'lowpass', 120); s.tone(160, 38, 0.28, 'square', 0.35); },
   reload: s => { s.noise(0.04, 3000, 3, 0.35, 0, 'bandpass'); s.noise(0.05, 1800, 3, 0.4, 0.09, 'bandpass'); },
   died: s => { s.tone(110, 40, 1.8, 'sawtooth', 0.25); s.tone(116, 43, 1.8, 'sawtooth', 0.2); s.noise(1.5, 300, 1, 0.5, 0, 'lowpass', 60); },
-  hus: s => { const p = 0.9 + Math.random() * 0.35; s.noise(0.07, 1100, 1, 0.3, 0, 'bandpass'); s.tone(185 * p, 165 * p, 0.13, 'sawtooth', 0.16, 0.05); s.tone(370 * p, 330 * p, 0.12, 'sine', 0.16, 0.05); s.noise(0.14, 6500, 1, 0.22, 0.16, 'highpass'); },
   ghost: s => { s.tone(300, 720, 0.7, 'sine', 0.2); s.tone(306, 700, 0.8, 'triangle', 0.14, 0.05); s.noise(0.9, 900, 6, 0.3, 0, 'bandpass', 2200); },
   bell: s => { for (const [f, v] of [[440, 0.3], [881, 0.16], [1213, 0.1], [1764, 0.06]]) s.tone(f, f * 0.995, 1.7, 'sine', v); },
   bell2: s => { s.tone(1480, 1470, 0.35, 'sine', 0.25); s.tone(2960, 2950, 0.2, 'sine', 0.12); },

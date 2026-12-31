@@ -101,7 +101,7 @@ addEventListener('keydown', e => {
   Sfx.init(); if (e.target.matches?.('input,select') || G.state === 'menu') return; if (e.code === 'Escape') { UI.pause(); return; } if (!$('#overlay').hidden) return;
   const k = KEYS[e.code]; if (k) { if (k === 'jump' && !e.repeat) input.jumpHit = true; input[k] = 1; e.preventDefault(); return; } if (e.repeat || e.ctrlKey || e.metaKey) return;
   const a = { KeyE: 'item', Enter: 'item', KeyH: 'horn', KeyC: 'dodge', KeyR: 'ability', KeyG: 'swap', KeyZ: 'swap' }[e.code]; if (a) { input[a] = true; e.preventDefault(); }
-  else if (e.code === 'KeyX') { input.attack = 1; input.atkKey = input.attackHit = true; } else if (e.code === 'KeyF') input.hus++; else if (e.code === 'KeyM') toggleSound(); else if (e.code === 'KeyT' && G.test && Net.isHost) UI.testMenu();
+  else if (e.code === 'KeyX') { input.attack = 1; input.atkKey = input.attackHit = true; } else if (e.code === 'KeyF') input.turbo = true; else if (e.code === 'KeyM') toggleSound(); else if (e.code === 'KeyT' && G.test && Net.isHost) UI.testMenu();
 });
 $('#view').addEventListener('pointerdown', e => { if (G.state === 'menu' || !$('#overlay').hidden || e.pointerType === 'touch') return; if (e.button === 0) { input.attack = 1; input.mouse = input.attackHit = true; } else if (e.button === 2) input.dodge = true; });
 addEventListener('pointerup', e => { if (e.button === 0) input.mouse = false; }); addEventListener('contextmenu', e => { if (G.state !== 'menu') e.preventDefault(); });
@@ -113,7 +113,7 @@ const pad = { prev: {}, used: false };
 function readPad() {
   const p = [...(navigator.getGamepads?.() || [])].find(g => g?.connected); if (!p) { input.axis = 0; return; } const b = i => !!p.buttons[i]?.pressed, x = p.axes[0] || 0; input.axis = Math.abs(x) > 0.15 ? -x : 0;
   const map = [['up', b(0)], ['down', b(1) || b(6)], ['jump', b(5)]]; for (const [k, v] of map) { if (v !== !!pad.prev[k]) { input[k] = v ? 1 : 0; if (v && k === 'jump') input.jumpHit = true; } pad.prev[k] = v; }
-  if (b(2) && !pad.prev.x) input.item = true; pad.prev.x = b(2); for (const [i, k] of [[3, 'ability'], [4, 'dodge'], [15, 'swap'], [13, 'horn']]) { if (b(i) && !pad.prev['b' + i]) input[k] = true; pad.prev['b' + i] = b(i); } if (b(12) && !pad.prev.b12) input.hus++; pad.prev.b12 = b(12); if (b(7) !== !!pad.prev.b7) { input.atkKey = b(7); if (b(7)) { input.attack = 1; input.attackHit = true; } } pad.prev.b7 = b(7);
+  if (b(2) && !pad.prev.x) input.item = true; pad.prev.x = b(2); for (const [i, k] of [[3, 'ability'], [4, 'dodge'], [15, 'swap'], [12, 'turbo'], [13, 'horn']]) { if (b(i) && !pad.prev['b' + i]) input[k] = true; pad.prev['b' + i] = b(i); } if (b(7) !== !!pad.prev.b7) { input.atkKey = b(7); if (b(7)) { input.attack = 1; input.attackHit = true; } } pad.prev.b7 = b(7);
 }
 
 // ----- pętla -----

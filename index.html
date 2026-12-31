@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐴</text></svg>">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Zilla+Slab:wght@500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -82,16 +82,16 @@
     <h2>Sterowanie</h2>
     <dl id="keys">
       <dt>W S A D / strzałki</dt><dd>Jazda i skręcanie</dd>
-      <dt>Spacja</dt><dd>Skok. Przytrzymana w zakręcie daje drift, a w powietrzu szybowanie.</dd>
+      <dt>Spacja</dt><dd>Skok. Przytrzymana w zakręcie daje drift (puść po chwili, a dostaniesz przyspieszenie), a w powietrzu szybowanie.</dd>
       <dt>C / prawy przycisk myszy</dt><dd>Unik. Ze skrętem: przewrót w bok. Bez skrętu: wślizg. W powietrzu: salto, które musisz skończyć przed lądowaniem.</dd>
       <dt>X / lewy przycisk myszy</dt><dd>Atak</dd>
       <dt>G / kółko myszy</dt><dd>Zmiana broni</dd>
       <dt>R</dt><dd>Umiejętność klasy</dd>
-      <dt>F</dt><dd>HUS! Klikaj szybko, żeby koń przyspieszył.</dd>
+      <dt>F</dt><dd>Turbo: krótki zryw. Odnawia się 9 sekund.</dd>
       <dt>E / Enter</dt><dd>Użyj przedmiotu</dd>
       <dt>Q, H</dt><dd>Spójrz za siebie, klakson</dd>
       <dt>M, Esc</dt><dd>Dźwięk, pauza</dd>
-      <dt>Pad</dt><dd>A gaz, B hamulec, RB skok, LB unik, RT atak, X przedmiot, Y umiejętność, krzyżak: góra HUS, prawo broń, dół klakson</dd>
+      <dt>Pad</dt><dd>A gaz, B hamulec, RB skok, LB unik, RT atak, X przedmiot, Y umiejętność, krzyżak: góra turbo, prawo broń, dół klakson</dd>
     </dl>
     <h3>Jak wygrywać</h3><ul>
       <li>Czerwony pierścień wokół Ciebie zaciska się tuż przed trafieniem. Unik zrobiony, gdy zbieleje, daje turbo.</li>
@@ -112,7 +112,7 @@
   <div id="hInfo"><div id="hLap"></div><div id="hTime"></div><div id="hCoins"><i class="coin"></i><b></b></div></div>
   <ol id="hBoard"></ol>
   <div id="hItem"><span></span><small>E</small></div>
-  <div id="hVitals"><div id="hName"></div><div class="bar hp"><i></i><em></em></div><div class="bar st"><i></i></div><div class="bar hus"><i></i><span>HUS! (F)</span></div></div>
+  <div id="hVitals"><div id="hName"></div><div class="bar hp"><i></i><em></em></div><div class="bar st"><i></i></div><div class="bar turbo"><i></i><span>TURBO (F)</span></div></div>
   <div id="hWeapon"><span></span><div><b></b><small></small></div></div>
   <div id="hAbility"><i></i><span></span><small>R</small></div>
 
@@ -137,17 +137,17 @@
 <!-- Biblioteki w stałych wersjach, z kontrolą integralności -->
 <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js" integrity="sha384-Lwojr+0fOVR25P8bdL6E0T2dv0q0ZT4Yy2Ia1dGOz6b5jLSzWZkdqlw0cKTQYKzT" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
-<script src="js/data.js?v=4"></script>
-<script src="js/net.js?v=4"></script>
-<script src="js/gfx.js?v=4"></script>
-<script src="js/build.js?v=4"></script>
-<script src="js/horse.js?v=4"></script>
-<script src="js/track.js?v=4"></script>
-<script src="js/audio.js?v=4"></script>
-<script src="js/events.js?v=4"></script>
-<script src="js/game.js?v=4"></script>
-<script src="js/combat.js?v=4"></script>
-<script src="js/ui.js?v=4"></script>
-<script src="js/main.js?v=4"></script>
+<script src="js/data.js?v=5"></script>
+<script src="js/net.js?v=5"></script>
+<script src="js/gfx.js?v=5"></script>
+<script src="js/build.js?v=5"></script>
+<script src="js/horse.js?v=5"></script>
+<script src="js/track.js?v=5"></script>
+<script src="js/audio.js?v=5"></script>
+<script src="js/events.js?v=5"></script>
+<script src="js/game.js?v=5"></script>
+<script src="js/combat.js?v=5"></script>
+<script src="js/ui.js?v=5"></script>
+<script src="js/main.js?v=5"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Uniki, broń, klasy, pojedynki QTE, strefy ataków, HUS i punkty stylu.
+// Uniki, broń, klasy, pojedynki QTE, strefy ataków, turbo i punkty stylu.
 'use strict';
 
 const WEAPONS = {
@@ -30,6 +30,7 @@ function computeStats(rel, cls) {
   };
 }
 
+const TURBO = { time: 1.6, cd: 9 }; // sekundy: zryw i odnowienie
 const RANKS = [[0, 'D'], [250, 'C'], [600, 'B'], [1100, 'A'], [1800, 'S'], [2800, 'SS'], [4200, 'SSS']];
 const FloatText = {
   tex: new Map(), list: [],
@@ -167,7 +168,7 @@ Object.assign(G, {
         if (r.id === this.me) { this.shake = Math.max(this.shake, 0.45); this.hurtFx = 1; } const b = this.racers.get(a.by); if (b?.owned) { b.hp = Math.min(b.maxHp, b.hp + b.S.leech); if (b.id === this.me) { this.addStyle(40, 'Trafienie'); HUD.marker(); } } break;
       }
       case 'kill': { const b = this.racers.get(a.by); if (b) { HUD.toast(`${b.name} ☠ ${r.name}`); if (b.owned) { b.boost = Math.max(b.boost, 1.3); b.coins += b.id === this.me ? 6 : 0; if (b.id === this.me) this.addStyle(250, 'Zdjęty z siodła'); } } else HUD.toast(`${r.name} ginie`); W.parts.burst(r.x, r.y + 1.5, r.z, 22, 9, 1, 0.35, ['#a31612', '#6b0b0a', '#ffc938']); break; }
-      case 'hus': FloatText.add('HUS!', pick(['#ffd95e', '#ff8f2e', '#fbe9c9']), r.x + rand(-0.8, 0.8), r.y + 3.2, r.z, 1.15); Sfx.at('hus', r.x, r.z); if (!r.owned) r.hus = 0.7; break;
+      case 'turbo': FloatText.add('TURBO!', '#ffb52e', r.x, r.y + 3.2, r.z, 1.15); Sfx.at('boost', r.x, r.z); break;
       case 'zones': if (Array.isArray(a.z)) for (const q of a.z.slice(0, 6)) if (Array.isArray(q) && q.every(isNum)) this.addZone({ s: q[0], lat: q[1], hw: 2.3, hl: 2.3, d: clamp(q[2], 0.6, 3), dmg: 38, round: true }, r.id, 'occult'); break;
       case 'steal': { const v = this.racers.get(a.tg); if (!v) break; Sfx.at('lasso', v.x, v.z); if (v.owned) { this.threat(v, 0.6); this.later(0.6, () => { if (this.iframe(v)) { this.onPerfect(v); return; } if (this.safe(v)) return; const it = v.item; v.item = null; this.act({ k: 'gift', r: v.id, tg: r.id, it }); }); } break; }
       case 'gift': { const q = this.racers.get(a.tg); if (!q) break; if (q.owned) { if (ITEMS[a.it] && !q.item) q.item = a.it; else q.boost = Math.max(q.boost, 1.3); } HUD.toast(`${q.name} okrada: ${r.name}`); break; }
@@ -208,8 +209,9 @@ Object.assign(G, {
     }
   },
 
-  // ----- HUS i styl ----------------------------------------------------------
-  doHus(r) { if (this.t < 0 || r.fin !== null) return; r.hus = Math.min(1, r.hus + 0.13); if (!(r.husT > this.t)) { r.husT = this.t + 0.24; this.act({ k: 'hus', r: r.id }); } if (r.id === this.me && r.hus >= 0.99 && !(this.husP > this.t)) { this.husP = this.t + 6; this.prompt('HUS HUS HUS!'); this.addStyle(50, 'Hasanie'); } },
+  // ----- turbo i styl ----------------------------------------------------------
+  /** Turbo: krótki zryw, potem odnowienie (r.turbo to sekundy do gotowości). */
+  doTurbo(r) { if (this.t < 0 || r.turbo > 0 || r.spin > 0 || r.stun > 0 || r.lift || r.duel || r.grind || r.fin !== null) return; r.turbo = TURBO.cd; r.boost = Math.min(3, Math.max(0, r.boost) + TURBO.time); this.act({ k: 'turbo', r: r.id }); },
   addStyle(p, label) { const me = this.my(); if (!me || me.fin !== null) return; this.combo = Math.min(5, (this.combo || 0) + 1); this.comboT = 4.5; const v = Math.round(p * (1 + (this.combo - 1) * 0.25)); this.style += v; HUD.style(label, v, this.combo); },
   rank() { let r = 'D'; for (const [p, n] of RANKS) if (this.style >= p) r = n; return r; },
 });

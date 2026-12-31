@@ -3,7 +3,7 @@
 'use strict';
 
 const MAX_PLAYERS = 8;
-const PEER_PREFIX = 'dzikie-kopyta-v4-';
+const PEER_PREFIX = 'dzikie-kopyta-v5-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPRSTUWXYZ23456789';
 
 const Net = {

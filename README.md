@@ -26,7 +26,7 @@ Gospodarz musi mieć grę otwartą przez cały czas. Gdy ją zamknie, pokój zni
 | X / lewy przycisk myszy | atak |
 | G / kółko myszy | zmiana broni: szabla, rewolwer, obrzyn |
 | R | umiejętność klasy |
-| F | HUS! Im szybciej klikasz, tym szybciej biegnie koń |
+| F | turbo: krótki zryw, który odnawia się 9 sekund |
 | E / Enter | użyj przedmiotu |
 | Q / H | spójrz za siebie / klakson |
 | M / Esc | dźwięk / pauza |

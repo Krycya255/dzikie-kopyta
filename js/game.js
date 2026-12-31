@@ -14,15 +14,15 @@ const F = { AIR: 1, BOOST: 2, STAR: 4, SPIN: 8, LIFT: 16, HELL: 32, DL: 64, DR: 
 const NET_DELAY = 0.16, REWARDS = [150, 120, 100, 80, 70, 60, 50, 40];
 const CHAOS = { off: null, low: [24, 34], mid: [15, 23], high: [7, 12] };
 
-const input = { up: 0, down: 0, left: 0, right: 0, jump: 0, jumpHit: false, item: false, horn: false, back: 0, steer: 0, dodge: false, attack: 0, ability: false, swap: false, hus: 0 };
+const input = { up: 0, down: 0, left: 0, right: 0, jump: 0, jumpHit: false, item: false, horn: false, back: 0, steer: 0, dodge: false, attack: 0, ability: false, swap: false, turbo: false };
 
 class Racer {
   constructor(d, world, slot) {
     Object.assign(this, { id: d.id, name: cleanName(d.name), look: cleanLook(d.look), bot: !!d.bot, world, track: world.track });
     this.model = new HorseModel(this.look); world.scene.add(this.model.root);
     Object.assign(this, {
-      vx: 0, vz: 0, speed: 0, vy: 0, alt: 0, ground: true, steer: 0, hint: -1, boost: 0, star: 0, spin: 0, inv: 0, drift: 0, charge: 0, slow: 0, pull: 0, drunk: 0, hellCd: 0, stun: 0,
-      hus: 0, stam: 100, stamD: 0, dodge: 0, dodgeD: 1, dodgeDir: 1, dodgeK: '', atk: 0, swing: 0, side: 1, wi: 0, cd: 6, ghost: 0, ram: 0, duel: null, draft: 0, tricks: 0, glide: false, grind: null, hpD: 0, cls: CLASSES[d.cls] ? d.cls : 'gunslinger', rel: cleanRel(d.rel), ammo: { gun: 6, shot: 2 }, reload: { gun: 0, shot: 0 },
+      vx: 0, vz: 0, speed: 0, vy: 0, alt: 0, ground: true, steer: 0, hint: -1, boost: 0, star: 0, spin: 0, inv: 0, drift: 0, dk: 0, gk: 1, charge: 0, slow: 0, pull: 0, drunk: 0, hellCd: 0, stun: 0,
+      turbo: 4, stam: 100, stamD: 0, dodge: 0, dodgeD: 1, dodgeDir: 1, dodgeK: '', atk: 0, swing: 0, side: 1, wi: 0, cd: 6, ghost: 0, ram: 0, duel: null, draft: 0, tricks: 0, glide: false, grind: null, hpD: 0, cls: CLASSES[d.cls] ? d.cls : 'gunslinger', rel: cleanRel(d.rel), ammo: { gun: 6, shot: 2 }, reload: { gun: 0, shot: 0 },
       item: null, roll: 0, coins: 0, fin: null, lift: null, hell: null, flags: 0, buf: [], tp: 0, ai: { lat: 0, t: 0, item: 0, skill: rand(0.93, 1.02) }, hoof: 0, wrong: 0,
     });
     this.S = computeStats(this.rel, this.cls); this.hp = this.maxHp = this.S.hp; this.wi = this.bot ? Math.floor(Math.random() * 3) : 1;
@@ -33,7 +33,7 @@ class Racer {
   place(progress, lat, speed = 0) {
     const T = this.world.track, p = T.at(progress, lat);
     this.track = T; this.hell = null; this.x = p.x; this.y = p.y; this.z = p.z; this.h = p.h; this.speed = speed; this.vx = p.tx * speed; this.vz = p.tz * speed; this.vy = 0; this.alt = 0; this.ground = true;
-    this.progress = progress; this.lat = lat; this.hint = Math.floor(T.wrap(progress) / T.ds); this.s = T.wrap(progress); this.drift = 0; this.tp++;
+    this.progress = progress; this.lat = lat; this.hint = Math.floor(T.wrap(progress) / T.ds); this.s = T.wrap(progress); this.drift = this.dk = 0; this.gk = 1; this.tp++;
   }
 }
 
@@ -190,7 +190,7 @@ const G = {
   // ----- fizyka ------------------------------------------------------------
   step(r, dt, inp) {
     for (const k of ['boost', 'star', 'spin', 'inv', 'slow', 'pull', 'drunk', 'hellCd', 'stun', 'atk', 'ghost', 'ram', 'cd', 'hpD']) if (r[k] > 0) r[k] -= dt;
-    r.hus = Math.max(0, r.hus - 0.55 * dt); if (r.stamD > 0) r.stamD -= dt; else if (!r.glide) r.stam = Math.min(100, r.stam + 23 * r.S.stam * dt); if (r.hpD <= 0) r.hp = Math.min(r.maxHp, r.hp + 5 * r.S.regen * dt);
+    if (r.turbo > 0 && this.t > 0) { r.turbo -= dt; if (r.turbo <= 0 && r.id === this.me) Sfx.play('spark'); } if (r.stamD > 0) r.stamD -= dt; else if (!r.glide) r.stam = Math.min(100, r.stam + 23 * r.S.stam * dt); if (r.hpD <= 0) r.hp = Math.min(r.maxHp, r.hp + 5 * r.S.regen * dt);
     for (const w in r.reload) if (r.reload[w] > 0) { r.reload[w] -= dt; if (r.reload[w] <= 0) { r.ammo[w] = WEAPONS[w].mag; if (r.id === this.me) Sfx.play('reload'); } }
     if (r.roll > 0) { r.roll -= dt; if (r.roll <= 0) { r.item = this.rollItem(r); if (r.id === this.me) Sfx.play('spark'); } }
     const W = this.world, T = r.track;
@@ -201,9 +201,12 @@ const G = {
     if (inp.dodge) this.dodge(r, inp.steer); if (r.dodge > 0) { r.dodge -= dt; if (r.dodge <= 0 && r.dodgeK === 'trick') { r.tricks++; if (r.id === this.me) this.addStyle(90, 'Salto'); } }
     if (r.grind) return this.stepGrind(r, dt, inp);
     let steer = inp.steer; if (r.drunk > 0) steer = clamp(steer + Math.sin(this.t * 3.3) * 0.5, -1, 1);
-    r.steer = damp(r.steer, steer, 14, dt);
+    // Drift narasta i gaśnie płynnie: dk (od -1 do 1) miesza skręt, przyczepność, obrót konia i kamerę. Zaczyna się już w podskoku.
+    const hopIn = r.hop && !r.ground && inp.hold && Math.abs(inp.steer) > 0.3 && r.speed > 14 && r.spin <= 0, dw = r.drift || (hopIn ? Math.sign(inp.steer) * 0.6 : 0);
+    r.dk = damp(r.dk, dw, dw ? 6 : 4, dt); r.gk = damp(r.gk, r.ground ? 1 : 0, 9, dt); const da = Math.min(1, Math.abs(r.dk));
+    r.steer = damp(r.steer, steer, lerp(14, 7, da), dt);
     const off = Math.abs(r.lat) > T.hw, wet = this.flood > 0.35 && T === W.track && r.alt < 1.1;
-    let max = 30 * (inp.k || 1) * r.S.speed + 5.5 * r.hus, acc = 15 * r.S.acc, grip = r.drift ? 2.6 : 8;
+    let max = 30 * (inp.k || 1) * r.S.speed, acc = 15 * r.S.acc, grip = lerp(8, 2.8, da);
     if (off && !r.hell && r.star <= 0 && r.boost <= 0) max *= 0.55; if (wet) { max *= 0.82; grip = 2.4; }
     if (r.star > 0) max = Math.max(max, 38); if (r.boost > 0) { max = 45; acc = 55; } if (r.pull > 0) { max = 42; acc = 40; } if (r.ram > 0) { max = 48; acc = 60; } if (r.glide) { max = Math.max(max, 37); acc = 22; grip = 6; } if (r.slow > 0) max *= 0.6;
     if (wet && this.floodWave !== null) { let d = (this.floodWave - r.progress) % T.len; if (d > T.len / 2) d -= T.len; if (d < -T.len / 2) d += T.len; if (d > -3 && d < 8) { max = 43; acc = 60; if (r.id === this.me && !(this.surfT > this.t)) { this.surfT = this.t + 9; this.prompt('SURFUJESZ!'); } } }
@@ -212,14 +215,14 @@ const G = {
       if (inp.thr) { if (r.speed < max) r.speed = Math.min(max, r.speed + acc * (1 - 0.55 * clamp(r.speed / max, 0, 1)) * dt); } else r.speed = Math.max(0, r.speed - 9 * dt) + Math.min(0, r.speed);
       if (r.speed > max) r.speed = Math.max(max, r.speed - (off ? 40 : 22) * dt);
       if (inp.brk) r.speed = Math.max(-7, r.speed - 38 * dt); else if (r.speed < 0) r.speed = Math.min(0, r.speed + 20 * dt);
-      const sf = clamp(Math.abs(r.speed) / 9, 0, 1) * Math.sign(r.speed || 1); let turn = r.steer * 1.75 * sf * (1 - 0.22 * clamp(r.speed / 30, 0, 1.4)); if (r.drift) turn = (r.drift * 1.25 + r.steer * 0.75) * sf; if (!r.ground) turn *= 0.55; r.h += turn * dt;
+      const sf = clamp(Math.abs(r.speed) / 9, 0, 1) * Math.sign(r.speed || 1); const turn = lerp(r.steer * 1.75 * (1 - 0.22 * clamp(r.speed / 30, 0, 1.4)), Math.sign(r.dk) * 1.2 + r.steer * 0.7, da) * sf * lerp(0.55, 1, r.gk); r.h += turn * dt;
       if (inp.jump && r.ground) { r.vy = 7.6; r.ground = false; r.hop = true; Sfx.at('jump', r.x, r.z); }
       if (r.drift) {
         r.charge += dt * r.S.drift; if (!inp.hold || r.speed < 12) { if (r.charge > 0.75 && inp.hold !== undefined) { r.boost = Math.max(r.boost, r.charge > 1.7 ? 1.4 : 0.7); if (r.id === this.me) this.addStyle(r.charge > 1.7 ? 110 : 60, 'Drift'); Sfx.at('boost', r.x, r.z); } r.drift = 0; r.charge = 0; }
         else if (r.ground && r.charge > 0.75) { const c = r.charge > 1.7 ? '#ff7a12' : '#5fd0ff', b = Math.sin(r.h), d = Math.cos(r.h); W.parts.emit(r.x - b * 1.2, r.y + 0.2, r.z - d * 1.2, rand(-3, 3), rand(2, 5), rand(-3, 3), 0.35, 0.22, c, 9); }
       }
     }
-    const g = 1 - Math.exp(-grip * (r.ground ? 1 : 0.25) * dt), fx = Math.sin(r.h) * r.speed, fz = Math.cos(r.h) * r.speed;
+    const g = 1 - Math.exp(-grip * lerp(0.25, 1, r.gk) * dt), fx = Math.sin(r.h) * r.speed, fz = Math.cos(r.h) * r.speed;
     r.vx = lerp(r.vx, fx, g); r.vz = lerp(r.vz, fz, g); r.x += r.vx * dt; r.z += r.vz * dt;
     if (r.dodge > 0 && r.dodgeK === 'roll') { const v = 10 * r.dodgeDir * Math.sin(Math.min(1, r.dodge / r.dodgeD + 0.15) * Math.PI * 0.8); r.x += Math.cos(r.h) * v * dt; r.z -= Math.sin(r.h) * v * dt; }
     // jazda w tunelu aerodynamicznym za rywalem
@@ -248,8 +251,8 @@ const G = {
     if (!r.hell) for (const R of T.ramps) { const d = r.s - R.s; if (d > 0 && d < R.len && Math.abs(r.lat - R.lat) < R.w) { ground += R.h * d / R.len; ramp = true; } }
     if (r.ground) { if (r.y - ground > 0.9) { r.ground = false; r.vy = r.onRamp ? 3 + r.speed * 0.24 : 0; if (r.onRamp) { r.boost = Math.max(r.boost, 0.6); Sfx.at('jump', r.x, r.z); } } else r.y = ground; }
     if (!r.ground) {
-      const gl = r.vy < 1 && inp.hold && !(r.dodge > 0) && r.stam > 2 && r.spin <= 0 && r.y - ground > 0.5; if (gl && !r.glide) { r.airT = 0; Sfx.at('wind', r.x, r.z); } r.glide = gl; if (gl) { r.stam -= 26 / r.S.glide * dt; r.stamD = 0.25; r.airT += dt; if (r.id === this.me && r.airT > 0.9 && r.airT - dt <= 0.9) this.addStyle(80, 'Szybowanie'); }
-      if (gl) r.vy = damp(r.vy, -2.1, 6, dt); else r.vy -= 23 * this.lowG * dt; r.y += r.vy * dt;
+      const gl = r.vy < 1 && inp.hold && !(r.dodge > 0) && r.stam > 2 && r.spin <= 0 && r.y - ground > 0.5 && !(hopIn && r.y - ground < 1.6); if (gl && !r.glide) { r.airT = 0; Sfx.at('wind', r.x, r.z); } r.glide = gl; if (gl) { r.stam -= 26 / r.S.glide * dt; r.stamD = 0.25; r.airT += dt; if (r.id === this.me && r.airT > 0.9 && r.airT - dt <= 0.9) this.addStyle(80, 'Szybowanie'); }
+      if (gl) r.vy = damp(r.vy, -2.1, 6, dt); else r.vy -= (hopIn ? 34 : 23) * this.lowG * dt; r.y += r.vy * dt;
       if (!r.hell && this.tryGrind(r)) return;
       if (r.y <= ground && r.vy <= 0) this.landTricks(r);
       if (r.y <= ground && r.vy <= 0) { r.y = ground; r.ground = true; r.vy = 0; Sfx.at('land', r.x, r.z); W.parts.burst(r.x, r.y, r.z, 5, 4, 0.5, 0.3, W.map.road, 8); if (r.hop && inp.hold && Math.abs(inp.steer) > 0.3 && r.speed > 14 && r.spin <= 0) { r.drift = Math.sign(inp.steer); r.charge = 0; } r.hop = false; }
@@ -274,7 +277,7 @@ const G = {
     if (r.vy > 0 || r.dodge > 0) return false; for (const R of this.world.rails) { const d = r.s - R.s; if (d > 0 && d < R.len - 4 && Math.abs(r.lat - R.lat) < 1.3) { const y = this.world.track.at(r.s).y + 1.25; if (r.y < y + 0.35 && r.y > y - 0.55) { r.grind = R; r.gT = 0; r.glide = false; r.vy = 0; this.landTricks(r); r.speed = Math.max(r.speed, 34); Sfx.at('grind', r.x, r.z); if (r.id === this.me) this.addStyle(120, 'Szyna'); return true; } } } return false;
   },
   stepGrind(r, dt, inp) {
-    const T = this.world.track, R = r.grind; r.speed = damp(r.speed, 43, 3, dt); r.progress += r.speed * dt; r.s = T.wrap(r.progress); r.lat = damp(r.lat, R.lat, 14, dt); const p = T.at(r.s, r.lat); r.x = p.x; r.y = p.y + 1.25; r.z = p.z; r.h = p.h; r.vx = p.tx * r.speed; r.vz = p.tz * r.speed; r.hint = Math.min(T.n - 1, Math.floor(r.s / T.ds)); r.alt = 1.25; r.ground = true; r.steer = 0; r.gT += dt;
+    const T = this.world.track, R = r.grind; r.speed = damp(r.speed, 43, 3, dt); r.progress += r.speed * dt; r.s = T.wrap(r.progress); r.lat = damp(r.lat, R.lat, 14, dt); const p = T.at(r.s, r.lat); r.x = p.x; r.y = p.y + 1.25; r.z = p.z; r.h = p.h; r.vx = p.tx * r.speed; r.vz = p.tz * r.speed; r.hint = Math.min(T.n - 1, Math.floor(r.s / T.ds)); r.alt = 1.25; r.ground = true; r.steer = r.dk = 0; r.gT += dt;
     this.world.parts.emit(r.x, r.y, r.z, rand(-4, 4), rand(1, 5), rand(-4, 4), 0.4, 0.14, pick(['#ffe9a0', '#ff9a2b', '#ffffff']), 10); if (r.gT > 0.28) { r.gT = 0; Sfx.at('grind', r.x, r.z); }
     const end = this.gap(r.s, R.s) > R.len; if (end || inp.jump) { r.grind = null; r.ground = false; r.onRamp = false; r.vy = inp.jump ? 9 : 5; r.boost = Math.max(r.boost, 0.8); r.hop = false; } r.stam = Math.min(100, r.stam + 12 * dt);
   },
@@ -284,7 +287,7 @@ const G = {
     const a = r.ai, T = r.track, W = this.world; a.t -= dt;
     if (a.t <= 0) { a.t = rand(1.5, 4); a.lat = rand(-0.62, 0.62) * T.hw; const p = W.pads.concat(W.crates).find(q => { const d = q.s - r.s; return d > 15 && d < 75; }); if (!r.hell && p && Math.random() < 0.55) { a.lat = p.lat; a.t = 2.4; } }
     let lat = a.lat, jump = false, dodge = false; if (a.dodgeAt && this.t >= a.dodgeAt) { dodge = this.t - a.dodgeAt < 0.3; a.dodgeAt = 0; } if (a.jumpAt && this.t >= a.jumpAt) { jump = true; a.jumpAt = 0; }
-    if (r.bot && this.t > 3) { a.act = (a.act ?? 3) - dt; if (a.act <= 0) { a.act = rand(0.5, 1.5); const near = [...this.racers.values()].some(q => q !== r && q.track === T && Math.hypot(q.x - r.x, q.z - r.z) < (r.wi === 0 ? 4 : r.wi === 1 ? 38 : 16) && (r.wi === 0 || Math.abs(angDiff(Math.atan2(q.x - r.x, q.z - r.z), r.h)) < 0.3)); if (near && Math.random() < 0.3) this.attack(r); if (r.cd <= 0 && Math.random() < 0.12) this.useAbility(r); if (Math.random() < 0.45) for (let i = 0; i < 3; i++) this.doHus(r); } }
+    if (r.bot && this.t > 3) { a.act = (a.act ?? 3) - dt; if (a.act <= 0) { a.act = rand(0.5, 1.5); const near = [...this.racers.values()].some(q => q !== r && q.track === T && Math.hypot(q.x - r.x, q.z - r.z) < (r.wi === 0 ? 4 : r.wi === 1 ? 38 : 16) && (r.wi === 0 || Math.abs(angDiff(Math.atan2(q.x - r.x, q.z - r.z), r.h)) < 0.3)); if (near && Math.random() < 0.3) this.attack(r); if (r.cd <= 0 && Math.random() < 0.12) this.useAbility(r); if (Math.random() < 0.15) this.doTurbo(r); } }
     if (!r.hell) {
       for (const e of this.events) {
         if (e.type === 'rift' && e.on) { const d = e.p.s - r.progress; if (d > 0 && d < 70) { a.rift ??= {}; a.rift[e.id] ??= Math.random() < 0.35; if (a.rift[e.id]) lat = e.p.lat; else if (Math.abs(lat - e.p.lat) < 4) lat = -e.p.lat; } }
@@ -347,8 +350,8 @@ const G = {
       r.flags = this.flagsOf(r);
     }
     if (me && me.duel) { if (input.jumpHit || input.attackHit || input.item || input.dodge) this.duelPress(); }
-    else if (me && t > 0) { for (; input.hus > 0; input.hus--) this.doHus(me); if (input.swap) { me.wi = (me.wi + 1) % 3; Sfx.play('reload'); } if (input.attack) this.attack(me, input.back); if (input.ability) this.useAbility(me); if (input.item) this.useItem(me); if (input.horn) this.act({ k: 'horn', r: me.id }); const T = me.track; me.wrong = me.fin === null && !me.lift && me.speed > 5 && Math.sin(me.h) * T.tx[me.hint] + Math.cos(me.h) * T.tz[me.hint] < -0.35 ? me.wrong + dt : 0; }
-    for (const r of this.racers.values()) if (r.swing > 0) r.swing -= dt; input.jumpHit = input.item = input.horn = input.dodge = input.ability = input.swap = input.attackHit = false; input.hus = 0; if (!input.mouse && !input.atkKey) input.attack = 0;
+    else if (me && t > 0) { if (input.turbo) this.doTurbo(me); if (input.swap) { me.wi = (me.wi + 1) % 3; Sfx.play('reload'); } if (input.attack) this.attack(me, input.back); if (input.ability) this.useAbility(me); if (input.item) this.useItem(me); if (input.horn) this.act({ k: 'horn', r: me.id }); const T = me.track; me.wrong = me.fin === null && !me.lift && me.speed > 5 && Math.sin(me.h) * T.tx[me.hint] + Math.cos(me.h) * T.tz[me.hint] < -0.35 ? me.wrong + dt : 0; }
+    for (const r of this.racers.values()) if (r.swing > 0) r.swing -= dt; input.jumpHit = input.item = input.horn = input.dodge = input.ability = input.swap = input.attackHit = input.turbo = false; if (!input.mouse && !input.atkKey) input.attack = 0;
     this.updateEnts(dt); this.updateEvents(dt); this.updateCombat(dt); this.sync(dt);
     if (me) { const lap = clamp(Math.floor(me.progress / this.world.track.len) + 1, 1, this.laps); if (lap > this.lapShown) { this.lapShown = lap; Sfx.play('lap'); this.prompt(lap === this.laps ? 'OSTATNIE OKRĄŻENIE!' : 'OKRĄŻENIE ' + lap); } }
     this.shake = Math.max(0, this.shake - dt * 1.7); this.hurtFx = Math.max(0, this.hurtFx - dt * 2.2);
@@ -372,8 +375,8 @@ const G = {
     for (const r of this.racers.values()) {
       const T = r.track, sl = r.hell || T === W.hell ? 0 : T.slope(r.progress), dir = Math.cos(angDiff(r.h, T.at(T.closed ? r.progress : r.s ?? 0).h));
       if (r.id === this.me || !r.owned) r.vs = r.steer; r.model.root.position.set(r.x, r.y, r.z); r.model.root.rotation.y = r.h;
-      if (!r.owned) { r.steer = damp(r.steer, clamp(angDiff(r.h, r.lh ?? r.h) / Math.max(dt, 0.001) / 1.5, -1, 1), 8, dt); r.lh = r.h; }
-      r.model.update(dt, r.lifted ? 8 : t0speed(r), { air: !r.ground || r.lifted, spin: r.spin > 0 || r.lifted, lean: -r.steer * 0.2 - r.drift * 0.12, yaw: r.drift * 0.42, pitch: r.ground ? -Math.atan(sl) * dir : clamp(-r.vy * 0.035, -0.4, 0.4), height: r.alt, star: r.star > 0, weapon: r.fin === null && this.pvp ? WKEYS[r.wi] : '', swing: clamp(r.swing / (r.wi === 0 ? 0.42 : 0.3), 0, 1), side: r.side, glide: r.glide, slide: r.dodge > 0 && r.dodgeK === 'slide', roll: r.dodge > 0 && r.dodgeK === 'roll' ? 1 - r.dodge / r.dodgeD : 0, rollDir: r.dodgeDir, trick: r.dodge > 0 && r.dodgeK === 'trick' ? 1 - r.dodge / r.dodgeD : 0, aura: r.ghost > 0 ? '#8fd8ff' : r.ram > 0 ? '#ff8a2f' : null });
+      if (!r.owned) { r.steer = damp(r.steer, clamp(angDiff(r.h, r.lh ?? r.h) / Math.max(dt, 0.001) / 1.5, -1, 1), 8, dt); r.lh = r.h; r.dk = damp(r.dk, r.drift, 6, dt); }
+      r.model.update(dt, r.lifted ? 8 : t0speed(r), { air: !r.ground || r.lifted, spin: r.spin > 0 || r.lifted, lean: -r.steer * 0.2 - r.dk * 0.14, yaw: r.dk * 0.42, pitch: r.ground ? -Math.atan(sl) * dir : clamp(-r.vy * 0.035, -0.4, 0.4), height: r.alt, star: r.star > 0, weapon: r.fin === null && this.pvp ? WKEYS[r.wi] : '', swing: clamp(r.swing / (r.wi === 0 ? 0.42 : 0.3), 0, 1), side: r.side, glide: r.glide, slide: r.dodge > 0 && r.dodgeK === 'slide', roll: r.dodge > 0 && r.dodgeK === 'roll' ? 1 - r.dodge / r.dodgeD : 0, rollDir: r.dodgeDir, trick: r.dodge > 0 && r.dodgeK === 'trick' ? 1 - r.dodge / r.dodgeD : 0, aura: r.ghost > 0 ? '#8fd8ff' : r.ram > 0 ? '#ff8a2f' : null });
       if (r.ground && r.speed > 6 && !r.lifted) r.model.trail(W.parts, r.x - Math.sin(r.h) * 1.1, r.y, r.z - Math.cos(r.h) * 1.1, r.speed, dt, r.boost > 0);
       if (r.boost > 0) W.parts.emit(r.x - Math.sin(r.h) * 1.4, r.y + 1, r.z - Math.cos(r.h) * 1.4, rand(-2, 2), rand(0, 2), rand(-2, 2), 0.32, 0.42, pick(['#ffb03a', '#ff6a12', '#ffd98a']));
       if (r.tag) { r.tag.position.set(r.x, r.y + 3.6, r.z); const d = cam.position.distanceTo(r.tag.position); r.tag.scale.set(3.6, 0.79, 1).multiplyScalar(clamp(d / 20, 0.45, 2.4)); r.tag.visible = d < 110; }
@@ -386,7 +389,7 @@ const G = {
     this.ropes = this.ropes.filter(q => { q.t -= dt; if (!q.o) { q.o = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1), new THREE.MeshBasicMaterial({ color: '#e8d5b0' })); W.scene.add(q.o); } if (q.t <= 0 || q.a.track !== q.b.track) { disposeTree(q.o); return false; } const A = q.a, B = q.b; q.o.position.set((A.x + B.x) / 2, (A.y + B.y) / 2 + 1.8, (A.z + B.z) / 2); q.o.lookAt(B.x, B.y + 1.8, B.z); q.o.scale.z = Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z); return true; });
 
     // kamera
-    const snap = this.camTp !== me.tp; this.camTp = me.tp; this.camH = snap ? me.h : me.h - angDiff(me.h, this.camH) * Math.exp(-7 * dt); this.camY = snap ? me.y : damp(this.camY, me.y, me.lifted ? 3 : 9, dt);
+    const snap = this.camTp !== me.tp; this.camTp = me.tp; this.camH = snap ? me.h : me.h - angDiff(me.h, this.camH) * Math.exp(-lerp(7, 4.5, Math.min(1, Math.abs(me.dk))) * dt); this.camY = snap ? me.y : damp(this.camY, me.y, me.lifted ? 3 : 9, dt);
     let a = this.camH + (input.back ? Math.PI : 0), dist = 7.4, up = 3.4; if (this.t < 0) { const k = smooth(-6, -1.5, this.t); a += (1 - k) * 2.6; up = lerp(6, 3.7, k); dist = lerp(13, 7.6, k); } else if (me.fin !== null) { this.orbit = (this.orbit || 0) + dt * 0.35; a += Math.PI + Math.sin(this.orbit) * 0.8; } else this.orbit = 0;
     const s = Math.sin(a), k = Math.cos(a), sh = this.shake * this.shake * 0.7;
     cam.position.set(me.x - s * dist + rand(-sh, sh), this.camY + up + rand(-sh, sh), me.z - k * dist + rand(-sh, sh)); cam.up.set(me.drunk > 0 ? Math.sin(this.t * 2.1) * 0.13 : 0, 1, 0); cam.lookAt(me.x + s * 5, this.camY + 1.7, me.z + k * 5);
