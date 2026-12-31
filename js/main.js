@@ -45,7 +45,7 @@ $('#view').addEventListener('pointerdown', e => { drag.on = true; drag.x = e.cli
 
 /** Pokój: lista graczy i ustawienia. Prawdę trzyma gospodarz. */
 const Lobby = {
-  players: [], racing: false, set: { map: 'kanion', laps: 3, chaos: 'mid', bots: 7, test: false, pvp: true, bosses: true, relics: true },
+  players: [], racing: false, set: { map: 'kanion', laps: 3, chaos: 'mid', bots: 7, test: false, pvp: true, relics: true },
   me() { return { id: Net.id, name: Profile.name, look: Profile.look, rel: Profile.rel }; },
   share() { if (Net.isHost) Net.broadcast({ t: 'lobby', players: this.players, set: this.set, racing: G.state !== 'menu' }); if (UI.screen === 'lobby') { UI.drawLobby(); Stage.refresh(); } },
   change(o) { if (!Net.isHost) return; Object.assign(this.set, o); this.share(); },
@@ -62,7 +62,7 @@ const Lobby = {
     if (!Net.isHost || G.state !== 'menu') return; const S = this.set, map = S.map === 'random' ? pick(MAPS).id : S.map;
     const names = ['Rudy Rysiek', 'Mustang Marek', 'Dzika Dorota', 'Szalony Zenek', 'Kaktus Karol', 'Prochowa Pola', 'Lasso Leon', 'Błyskawica', 'Brudny Bogdan', 'Złota Zośka'].sort(() => Math.random() - 0.5);
     const racers = this.players.map(p => ({ id: p.id, name: p.name, look: p.look, rel: S.relics ? p.rel : {} })); for (let i = 0; racers.length < MAX_PLAYERS && i < S.bots; i++) racers.push({ id: 'b' + i, name: names[i], look: randomLook(), bot: true });
-    racers.sort(() => Math.random() - 0.5); const cl = CLASS_KEYS.slice().sort(() => Math.random() - 0.5); racers.forEach((r, i) => { r.cls = cl[i % cl.length]; }); const m = { t: 'start', map, laps: +S.laps, chaos: S.chaos, pvp: S.pvp, bosses: S.bosses, test: S.test, racers, at: Net.now() + 7000 }; Net.broadcast(m); this.race(m);
+    racers.sort(() => Math.random() - 0.5); const cl = CLASS_KEYS.slice().sort(() => Math.random() - 0.5); racers.forEach((r, i) => { r.cls = cl[i % cl.length]; }); const m = { t: 'start', map, laps: +S.laps, chaos: S.chaos, pvp: S.pvp, test: S.test, racers, at: Net.now() + 7000 }; Net.broadcast(m); this.race(m);
   },
   async race(m) {
     menuShown(false); $('#hud').hidden = false; $('#hLoad').hidden = false; document.activeElement?.blur(); await new Promise(r => setTimeout(r, 60));
@@ -89,7 +89,6 @@ Net.onMessage = (from, m) => {
     case 'snap': if (G.state !== 'menu' && Array.isArray(m.h)) for (const a of m.h) G.unpack(a); break;
     case 'act': G.onAct(m.a, 'host'); break;
     case 'ev': G.addEvent(m); break;
-    case 'batk': case 'bdead': if (G.state !== 'menu') G.onBossMsg(m); break;
     case 'end': G.finish(m); break;
     case 'left': if (G.state !== 'menu') G.removeRacer(m.id); break;
     case 'tolobby': if (G.state !== 'menu') Lobby.back(); break;
@@ -134,7 +133,7 @@ UI.init(); Sfx.on = Profile.sound; Sfx.song = 'menu';
 $('#btnHost').onclick = () => Lobby.host(); $('#btnSolo').onclick = () => Lobby.solo(); $('#btnJoin').onclick = () => Lobby.join($('#code').value); $('#code').onkeydown = e => { if (e.key === 'Enter') Lobby.join($('#code').value); };
 $('#btnStart').onclick = () => Lobby.start(); $('#btnLeave').onclick = () => Lobby.leave();
 $('#btnCopy').onclick = async () => { const u = (location.protocol === 'file:' ? GAME_URL : location.origin + location.pathname) + '#' + Net.code; try { await navigator.clipboard.writeText(u); $('#btnCopy').textContent = 'Skopiowano!'; } catch { prompt('Skopiuj link:', u); } setTimeout(() => { $('#btnCopy').textContent = 'Kopiuj link dla kolegów'; }, 2000); };
-$('#optLaps').onchange = e => Lobby.change({ laps: +e.target.value }); $('#optChaos').onchange = e => Lobby.change({ chaos: e.target.value }); $('#optBots').onchange = e => Lobby.change({ bots: +e.target.value }); for (const [s, k] of [['#optPvp', 'pvp'], ['#optBosses', 'bosses'], ['#optRelics', 'relics']]) $(s).onchange = e => Lobby.change({ [k]: e.target.checked }); $('#optTest').onchange = e => Lobby.change({ test: e.target.checked });
+$('#optLaps').onchange = e => Lobby.change({ laps: +e.target.value }); $('#optChaos').onchange = e => Lobby.change({ chaos: e.target.value }); $('#optBots').onchange = e => Lobby.change({ bots: +e.target.value }); for (const [s, k] of [['#optPvp', 'pvp'], ['#optRelics', 'relics']]) $(s).onchange = e => Lobby.change({ [k]: e.target.checked }); $('#optTest').onchange = e => Lobby.change({ test: e.target.checked });
 applyQuality(); UI.go('main'); frame();
 if (/^#[A-Za-z0-9]{5}$/.test(location.hash)) { $('#code').value = location.hash.slice(1).toUpperCase(); history.replaceState(null, '', location.pathname + location.search); UI.msg('Masz zaproszenie. Wpisz ksywę i kliknij Dołącz.'); }
 document.fonts?.load('40px "Alfa Slab One"');

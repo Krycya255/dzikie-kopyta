@@ -46,7 +46,7 @@ const G = {
 
   begin(m) {
     this.cleanup();
-    this.world = new World(m.map, Profile.quality); this.laps = clamp(m.laps | 0, 1, 9); this.t0 = m.at; this.me = Net.id; this.test = !!m.test; this.chaos = m.chaos; this.pvp = m.pvp !== false; this.bosses = m.bosses !== false; this.resetCombat(); this.nextBoss = rand(26, 34); this.hurtFx = 0;
+    this.world = new World(m.map, Profile.quality); this.laps = clamp(m.laps | 0, 1, 9); this.t0 = m.at; this.me = Net.id; this.test = !!m.test; this.chaos = m.chaos; this.pvp = m.pvp !== false; this.resetCombat(); this.hurtFx = 0;
     m.racers.slice(0, MAX_PLAYERS).forEach((d, i) => {
       const r = new Racer(d, this.world, i); r.owned = d.id === Net.id || (r.bot && Net.isHost);
       if (d.id !== this.me) { r.tag = nameSprite(r.name, r.bot ? '#e8d5b0' : '#ffd95e'); this.world.scene.add(r.tag); }
@@ -59,7 +59,7 @@ const G = {
     for (const e of this.events) this.stopEvent(e);
     if (this.world) this.resetCombat(); this.events = []; for (const r of this.racers.values()) r.model.dispose();
     this.racers.clear(); this.ents.clear(); this.ropes = []; this.results.clear(); this.flood = 0; this.floodWave = null; this.shake = 0;
-    this.world?.dispose(); this.world = null; this.state = 'menu'; this.boss = null; UI.duelClose();
+    this.world?.dispose(); this.world = null; this.state = 'menu'; UI.duelClose();
   },
   removeRacer(id) { const r = this.racers.get(id); if (!r) return; r.model.dispose(); if (r.tag) disposeTree(r.tag); this.racers.delete(id); HUD.toast(r.name + ' opuszcza wyścig'); },
 
@@ -284,7 +284,7 @@ const G = {
     const a = r.ai, T = r.track, W = this.world; a.t -= dt;
     if (a.t <= 0) { a.t = rand(1.5, 4); a.lat = rand(-0.62, 0.62) * T.hw; const p = W.pads.concat(W.crates).find(q => { const d = q.s - r.s; return d > 15 && d < 75; }); if (!r.hell && p && Math.random() < 0.55) { a.lat = p.lat; a.t = 2.4; } }
     let lat = a.lat, jump = false, dodge = false; if (a.dodgeAt && this.t >= a.dodgeAt) { dodge = this.t - a.dodgeAt < 0.3; a.dodgeAt = 0; } if (a.jumpAt && this.t >= a.jumpAt) { jump = true; a.jumpAt = 0; }
-    if (r.bot && this.t > 3) { a.act = (a.act ?? 3) - dt; if (a.act <= 0) { a.act = rand(0.5, 1.5); const near = [...this.racers.values()].some(q => q !== r && q.track === T && Math.hypot(q.x - r.x, q.z - r.z) < (r.wi === 0 ? 4 : r.wi === 1 ? 38 : 16) && (r.wi === 0 || Math.abs(angDiff(Math.atan2(q.x - r.x, q.z - r.z), r.h)) < 0.3)); if ((near && Math.random() < 0.3) || (this.boss?.alive && Math.hypot(this.boss.x - r.x, this.boss.z - r.z) < (r.wi === 0 ? 8 : r.wi === 1 ? 50 : 20))) this.attack(r); if (r.cd <= 0 && Math.random() < 0.12) this.useAbility(r); if (Math.random() < 0.45) for (let i = 0; i < 3; i++) this.doHus(r); } }
+    if (r.bot && this.t > 3) { a.act = (a.act ?? 3) - dt; if (a.act <= 0) { a.act = rand(0.5, 1.5); const near = [...this.racers.values()].some(q => q !== r && q.track === T && Math.hypot(q.x - r.x, q.z - r.z) < (r.wi === 0 ? 4 : r.wi === 1 ? 38 : 16) && (r.wi === 0 || Math.abs(angDiff(Math.atan2(q.x - r.x, q.z - r.z), r.h)) < 0.3)); if (near && Math.random() < 0.3) this.attack(r); if (r.cd <= 0 && Math.random() < 0.12) this.useAbility(r); if (Math.random() < 0.45) for (let i = 0; i < 3; i++) this.doHus(r); } }
     if (!r.hell) {
       for (const e of this.events) {
         if (e.type === 'rift' && e.on) { const d = e.p.s - r.progress; if (d > 0 && d < 70) { a.rift ??= {}; a.rift[e.id] ??= Math.random() < 0.35; if (a.rift[e.id]) lat = e.p.lat; else if (Math.abs(lat - e.p.lat) < 4) lat = -e.p.lat; } }
@@ -310,7 +310,7 @@ const G = {
   },
   addEvent(m) {
     const D = EVENTS[m.type]; if (!D || this.state !== 'race' || !m.p || !isNum(m.at)) return;
-    this.events.push({ type: m.type, id: m.id, D, seed: m.seed, t0: m.at, p: m.p, on: false, group: new THREE.Group() }); HUD.event(D); Sfx.play(D.boss ? 'roar' : 'bugle', 0.8);
+    this.events.push({ type: m.type, id: m.id, D, seed: m.seed, t0: m.at, p: m.p, on: false, group: new THREE.Group() }); HUD.event(D); Sfx.play('bugle', 0.8);
   },
   stopEvent(e) { if (e.on) { e.D.end?.(e); disposeTree(e.group); } },
   updateEvents(dt) {
@@ -319,9 +319,7 @@ const G = {
       if (L > e.D.dur) { this.stopEvent(e); this.events.splice(this.events.indexOf(e), 1); continue; }
       if (!e.on) { e.on = true; this.world.scene.add(e.group); e.D.start(e); } e.D.update(e, L, dt);
     }
-    if (!Net.isHost || this.state !== 'race') return; const bossOn = this.events.some(e => e.D.boss);
-    if (this.bosses && this.t > this.nextBoss && this.endAt === null && !bossOn) { this.bossBag = this.bossBag?.length ? this.bossBag : BOSS_KEYS.slice().sort(() => Math.random() - 0.5); this.trigger(this.bossBag.pop()); this.nextBoss = this.t + 78; }
-    if (bossOn) { this.nextEvent = Math.max(this.nextEvent, this.t + 3); return; } if (!CHAOS[this.chaos]) return;
+    if (!Net.isHost || this.state !== 'race') return; if (!CHAOS[this.chaos]) return;
     if (this.t > this.nextEvent && this.endAt === null) {
       if (!this.bag.length) this.bag = EVENT_KEYS.filter(k => this.pvp || (k !== 'blood' && k !== 'noon')).sort(() => Math.random() - 0.5);
       const i = this.bag.findIndex(k => !this.events.some(e => e.type === k)); if (i >= 0) this.trigger(this.bag.splice(i, 1)[0]); this.nextEvent = this.t + rand(...CHAOS[this.chaos]);
@@ -375,7 +373,7 @@ const G = {
       const T = r.track, sl = r.hell || T === W.hell ? 0 : T.slope(r.progress), dir = Math.cos(angDiff(r.h, T.at(T.closed ? r.progress : r.s ?? 0).h));
       if (r.id === this.me || !r.owned) r.vs = r.steer; r.model.root.position.set(r.x, r.y, r.z); r.model.root.rotation.y = r.h;
       if (!r.owned) { r.steer = damp(r.steer, clamp(angDiff(r.h, r.lh ?? r.h) / Math.max(dt, 0.001) / 1.5, -1, 1), 8, dt); r.lh = r.h; }
-      r.model.update(dt, r.lifted ? 8 : t0speed(r), { air: !r.ground || r.lifted, spin: r.spin > 0 || r.lifted, lean: -r.steer * 0.2 - r.drift * 0.12, yaw: r.drift * 0.42, pitch: r.ground ? -Math.atan(sl) * dir : clamp(-r.vy * 0.035, -0.4, 0.4), height: r.alt, star: r.star > 0, weapon: r.fin === null && (this.pvp || this.bosses) ? WKEYS[r.wi] : '', swing: clamp(r.swing / (r.wi === 0 ? 0.42 : 0.3), 0, 1), side: r.side, glide: r.glide, slide: r.dodge > 0 && r.dodgeK === 'slide', roll: r.dodge > 0 && r.dodgeK === 'roll' ? 1 - r.dodge / r.dodgeD : 0, rollDir: r.dodgeDir, trick: r.dodge > 0 && r.dodgeK === 'trick' ? 1 - r.dodge / r.dodgeD : 0, aura: r.ghost > 0 ? '#8fd8ff' : r.ram > 0 ? '#ff8a2f' : null });
+      r.model.update(dt, r.lifted ? 8 : t0speed(r), { air: !r.ground || r.lifted, spin: r.spin > 0 || r.lifted, lean: -r.steer * 0.2 - r.drift * 0.12, yaw: r.drift * 0.42, pitch: r.ground ? -Math.atan(sl) * dir : clamp(-r.vy * 0.035, -0.4, 0.4), height: r.alt, star: r.star > 0, weapon: r.fin === null && this.pvp ? WKEYS[r.wi] : '', swing: clamp(r.swing / (r.wi === 0 ? 0.42 : 0.3), 0, 1), side: r.side, glide: r.glide, slide: r.dodge > 0 && r.dodgeK === 'slide', roll: r.dodge > 0 && r.dodgeK === 'roll' ? 1 - r.dodge / r.dodgeD : 0, rollDir: r.dodgeDir, trick: r.dodge > 0 && r.dodgeK === 'trick' ? 1 - r.dodge / r.dodgeD : 0, aura: r.ghost > 0 ? '#8fd8ff' : r.ram > 0 ? '#ff8a2f' : null });
       if (r.ground && r.speed > 6 && !r.lifted) r.model.trail(W.parts, r.x - Math.sin(r.h) * 1.1, r.y, r.z - Math.cos(r.h) * 1.1, r.speed, dt, r.boost > 0);
       if (r.boost > 0) W.parts.emit(r.x - Math.sin(r.h) * 1.4, r.y + 1, r.z - Math.cos(r.h) * 1.4, rand(-2, 2), rand(0, 2), rand(-2, 2), 0.32, 0.42, pick(['#ffb03a', '#ff6a12', '#ffd98a']));
       if (r.tag) { r.tag.position.set(r.x, r.y + 3.6, r.z); const d = cam.position.distanceTo(r.tag.position); r.tag.scale.set(3.6, 0.79, 1).multiplyScalar(clamp(d / 20, 0.45, 2.4)); r.tag.visible = d < 110; }
@@ -383,7 +381,7 @@ const G = {
     if (me.ground && me.speed > 3 && this.t > 0) { me.hoof += dt * (1.6 + me.speed / 9); if (me.hoof > 0.42) { me.hoof = 0; Sfx.play('hoof'); } }
     // pierścień ostrzegawczy: gdy się zaciśnie, trzeba zrobić unik
     if (!this.warn || this.warn.parent !== W.scene) { this.warn = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, side: THREE.DoubleSide })); this.warn.renderOrder = 19; W.scene.add(this.warn); }
-    const th = me.threat, left = th ? th.at - this.t : -1; this.warn.visible = left > -0.05; if (this.warn.visible) { const k = clamp(left / th.d, 0, 1); this.warn.position.set(me.x, me.y + 1, me.z); this.warn.scale.setScalar(1.5 + k * 4); this.warn.material.color.set(left < 0.36 ? '#ffffff' : '#ff3a1f').multiplyScalar(2.2); this.warn.material.opacity = 1 - k * 0.5; }
+    const th = me.threat, left = th ? th.at - this.t : -1; this.warn.visible = left > -0.05; if (this.warn.visible) { const k = clamp(left / th.d, 0, 1); this.warn.position.set(me.x, me.y + 1, me.z); this.warn.scale.setScalar(1.5 + k * 4); this.warn.material.color.set(left < 0.36 || th.go ? '#ffffff' : '#ff3a1f').multiplyScalar(2.2); this.warn.material.opacity = 1 - k * 0.5; }
     // lina lassa
     this.ropes = this.ropes.filter(q => { q.t -= dt; if (!q.o) { q.o = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1), new THREE.MeshBasicMaterial({ color: '#e8d5b0' })); W.scene.add(q.o); } if (q.t <= 0 || q.a.track !== q.b.track) { disposeTree(q.o); return false; } const A = q.a, B = q.b; q.o.position.set((A.x + B.x) / 2, (A.y + B.y) / 2 + 1.8, (A.z + B.z) / 2); q.o.lookAt(B.x, B.y + 1.8, B.z); q.o.scale.z = Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z); return true; });
 
@@ -394,7 +392,7 @@ const G = {
     cam.position.set(me.x - s * dist + rand(-sh, sh), this.camY + up + rand(-sh, sh), me.z - k * dist + rand(-sh, sh)); cam.up.set(me.drunk > 0 ? Math.sin(this.t * 2.1) * 0.13 : 0, 1, 0); cam.lookAt(me.x + s * 5, this.camY + 1.7, me.z + k * 5);
     const fov = me.boost > 0 || me.pull > 0 || me.ram > 0 ? 82 : me.glide || me.grind ? 76 : 66; cam.fov = damp(cam.fov, fov, 5, dt); cam.updateProjectionMatrix();
     Sfx.listener.x = me.x; Sfx.listener.z = me.z;
-    W.sunAt(new THREE.Vector3(me.x + s * 14, me.y, me.z + k * 14)); W.blood = damp(W.blood, this.boss || this.moon ? 1 : 0, 0.9, dt); W.update(this.t, dt, cam, me.track === W.hell); this.fx = { hurt: Math.max(this.hurtFx * 0.8, me.hp < me.maxHp * 0.3 ? 0.35 + Math.sin(this.t * 5) * 0.12 : 0), speed: this.spd = damp(this.spd || 0, me.boost > 0 || me.ram > 0 ? 1 : 0, 6, dt) };
+    W.sunAt(new THREE.Vector3(me.x + s * 14, me.y, me.z + k * 14)); W.blood = damp(W.blood, this.moon ? 1 : 0, 0.9, dt); W.update(this.t, dt, cam, me.track === W.hell); this.fx = { hurt: Math.max(this.hurtFx * 0.8, me.hp < me.maxHp * 0.3 ? 0.35 + Math.sin(this.t * 5) * 0.12 : 0), speed: this.spd = damp(this.spd || 0, me.boost > 0 || me.ram > 0 ? 1 : 0, 6, dt) };
   },
 };
 const t0speed = r => (G.t < 0 ? 0 : r.speed);

@@ -22,7 +22,7 @@
 <main id="panel" class="menuonly">
   <section id="s-main">
     <h1>Dzikie<br>Kopyta</h1>
-    <p class="lead">Wyścigi koni na przeklętym Dzikim Zachodzie. Szable, rewolwery i bossowie, do 8 graczy.</p>
+    <p class="lead">Wyścigi koni na przeklętym Dzikim Zachodzie. Szable w zębach, rewolwery przy siodle i UFO, do 8 graczy.</p>
     <label class="field">Twoja ksywa <input id="name" maxlength="14" autocomplete="off" spellcheck="false"></label>
     <button id="btnHost" class="big">Załóż pokój</button>
     <div class="row"><input id="code" maxlength="5" placeholder="KOD POKOJU" autocomplete="off" spellcheck="false" aria-label="Kod pokoju"><button id="btnJoin">Dołącz</button></div>
@@ -43,7 +43,7 @@
         <label>Boty <select id="optBots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option selected>7</option></select></label>
       </div>
       <label class="check"><input type="checkbox" id="optPvp"> Walka między graczami</label>
-      <label class="check"><input type="checkbox" id="optBosses"> Bossowie</label>
+
       <label class="check"><input type="checkbox" id="optRelics"> Relikty działają (wyłącz, żeby szanse były równe)</label>
       <label class="check"><input type="checkbox" id="optTest"> Tryb testowy: T otwiera listę zdarzeń</label>
     </fieldset>
@@ -102,7 +102,7 @@
     </ul>
     <h3>Klasy (losowane na starcie)</h3><ul id="classList"></ul>
     <h3>Przedmioty</h3><ul id="itemList"></ul>
-    <h3>Zdarzenia i bossowie</h3><ul id="eventList"></ul>
+    <h3>Zdarzenia</h3><ul id="eventList"></ul>
     <button data-back>Wróć</button>
   </section>
 </main>
@@ -115,7 +115,7 @@
   <div id="hVitals"><div id="hName"></div><div class="bar hp"><i></i><em></em></div><div class="bar st"><i></i></div><div class="bar hus"><i></i><span>HUS! (F)</span></div></div>
   <div id="hWeapon"><span></span><div><b></b><small></small></div></div>
   <div id="hAbility"><i></i><span></span><small>R</small></div>
-  <div id="hBoss" hidden><b></b><div class="bar"><i></i><em></em></div></div>
+
   <div id="hStyle"><b></b><div id="hLog"></div></div>
   <div id="hClass" hidden></div>
   <div id="hMark"></div>
@@ -147,7 +147,6 @@
 <script src="js/events.js"></script>
 <script src="js/game.js"></script>
 <script src="js/combat.js"></script>
-<script src="js/bosses.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

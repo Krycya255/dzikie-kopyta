@@ -16,17 +16,17 @@ const CLASSES = {
   thief: { icon: '🦝', name: 'Złodziej koni', ab: 'Kradzież', abText: 'Zabiera przedmiot rywalowi z przodu. Gdy nic nie ma, daje turbo.', pas: 'Szabla bije o 30% mocniej', cd: 20 },
   bomber: { icon: '🧨', name: 'Dynamiciarz', ab: 'Nalot dywanowy', abText: 'Rzuca trzy laski dynamitu na całą szerokość drogi.', pas: 'Wybuchy go nie ruszają', cd: 22 },
   cavalry: { icon: '🐎', name: 'Kawalerzysta', ab: 'Szarża', abText: 'Pędzi na złamanie karku i tratuje każdego, kogo dotknie.', pas: 'Wytrzymałość wraca o 25% szybciej', cd: 20 },
-  occult: { icon: '🐙', name: 'Okultysta', ab: 'Macki z otchłani', abText: 'Spod ziemi przed rywalem wyrastają macki.', pas: 'Zadaje bossom 40% więcej obrażeń', cd: 20 },
+  occult: { icon: '🐙', name: 'Okultysta', ab: 'Macki z otchłani', abText: 'Spod ziemi przed rywalem wyrastają macki.', pas: 'Zadaje o 15% więcej obrażeń', cd: 20 },
   rodeo: { icon: '🪂', name: 'Ujeżdżacz', ab: 'Skok wiary', abText: 'Wybija się wysoko w górę. Świetne do trików i szybowania.', pas: 'Lepsze szybowanie i szybszy drift', cd: 13 },
 };
 const CLASS_KEYS = Object.keys(CLASSES);
 
 function computeStats(rel, cls) {
-  const b = id => relicBonus(id, rel[id] || 0), is = c => cls === c;
+  const b = id => relicBonus(id, rel[id] || 0), is = c => cls === c, all = (1 + b('heart')) * (is('occult') ? 1.15 : 1);
   return {
-    speed: 1 + b('horseshoe'), acc: 1 + b('oats'), stam: 1 + b('lungs') + (is('cavalry') ? 0.25 : 0), sword: (1 + b('whet')) * (is('thief') ? 1.3 : 1), gun: 1 + b('silver'), hp: Math.round(100 * (1 + b('hide'))),
+    speed: 1 + b('horseshoe'), acc: 1 + b('oats'), stam: 1 + b('lungs') + (is('cavalry') ? 0.25 : 0), sword: (1 + b('whet')) * (is('thief') ? 1.3 : 1) * all, gun: (1 + b('silver')) * all, hp: Math.round(100 * (1 + b('hide'))),
     glide: (1 + b('feather')) * (is('rodeo') ? 1.6 : 1), cdr: 1 - b('watch'), magnet: b('magnet'), leech: b('fangs'), reload: (1 - b('fingers')) * (is('gunslinger') ? 0.6 : 1), eye: b('eye'), stun: 1 - b('totem'),
-    boss: (1 + b('heart')) * (is('occult') ? 1.4 : 1), armor: is('sheriff') ? 0.75 : 1, regen: is('shaman') ? 2 : 1, drift: is('rodeo') ? 1.35 : 1,
+    armor: is('sheriff') ? 0.75 : 1, regen: is('shaman') ? 2 : 1, drift: is('rodeo') ? 1.35 : 1,
   };
 }
 
@@ -45,9 +45,9 @@ const FloatText = {
 };
 
 Object.assign(G, {
-  bullets: [], swings: [], timers: [], zones: [], duels: new Map(), style: 0, styleLog: [], boss: null, moon: false, lowG: 1,
+  bullets: [], swings: [], timers: [], zones: [], duels: new Map(), style: 0, styleLog: [], moon: false, lowG: 1,
 
-  resetCombat() { this.bullets = []; this.swings = []; this.timers = []; this.zones = []; this.duels.clear(); this.style = 0; this.combo = 0; this.comboT = 0; this.boss = null; this.moon = false; this.lowG = 1; FloatText.clear(); },
+  resetCombat() { this.bullets = []; this.swings = []; this.timers = []; this.zones = []; this.duels.clear(); this.style = 0; this.combo = 0; this.comboT = 0; this.moon = false; this.lowG = 1; FloatText.clear(); },
   later(d, fn) { this.timers.push({ at: this.t + d, fn }); },
   gap(a, b) { const L = this.world.track.len; let d = (a - b) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d; },
   safe(r) { return r.star > 0 || r.inv > 0 || r.ghost > 0 || !!r.lift || r.duel || r.fin !== null; },
@@ -75,7 +75,7 @@ Object.assign(G, {
   /** Liczy właściciel trafionego konia. Zwraca false, gdy trafienie nie weszło. */
   damage(r, d, by, eid) {
     if (!r.owned || this.safe(r) || (!this.pvp && by !== r.id && this.racers.has(by))) return false; if (this.iframe(r)) { this.onPerfect(r); return false; }
-    d = Math.round(d * r.S.armor * (this.moon && by !== 'boss' ? 1.8 : 1)); r.hp -= d; r.hpD = 4; r.speed *= 0.88; const dead = r.hp <= 0;
+    d = Math.round(d * r.S.armor * (this.moon ? 1.8 : 1)); r.hp -= d; r.hpD = 4; r.speed *= 0.88; const dead = r.hp <= 0;
     this.act({ k: 'hit', r: r.id, by, d, eid });
     if (dead) {
       r.hp = r.maxHp; r.speed = 0; r.vx = r.vz = 0; r.spin = 1.5 * r.S.stun; r.inv = r.spin + 1.9; r.drift = 0; r.boost = 0; r.dodge = 0; r.grind = null; const c = Math.min(4, r.coins); r.coins -= c;
@@ -87,12 +87,11 @@ Object.assign(G, {
   // ----- broń ---------------------------------------------------------------
   aimAt(r, back) {
     const h = r.h + (back ? Math.PI : 0), out = []; let best = null, bs = 1e9; for (const q of this.racers.values()) if (q !== r && q.track === r.track && !(q.ghost > 0) && q.fin === null) out.push({ x: q.x, y: q.y + 1.4, z: q.z, vx: q.vx, vz: q.vz, k: 1 });
-    if (this.boss?.alive && r.track === this.world.track) out.push({ x: this.boss.x, y: this.boss.y + 4, z: this.boss.z, vx: this.boss.vx || 0, vz: this.boss.vz || 0, k: 0.75 });
     for (const q of out) { const dx = q.x - r.x, dz = q.z - r.z, d = Math.hypot(dx, dz); if (d > 68) continue; const a = Math.abs(angDiff(Math.atan2(dx, dz), h)); if (a > 0.32) continue; const sc = (d + a * 90) * q.k; if (sc < bs) { bs = sc; best = q; } }
     if (!best) return { h, vy: 0 }; let t = 0; for (let i = 0; i < 3; i++) t = Math.hypot(best.x + best.vx * t - r.x, best.z + best.vz * t - r.z) / 100; return { h: Math.atan2(best.x + best.vx * t - r.x, best.z + best.vz * t - r.z), vy: (best.y - r.y - 2) / Math.max(t, 0.05) };
   },
   attack(r, back) {
-    const w = WKEYS[r.wi], W = WEAPONS[w]; if ((!this.pvp && !this.bosses) || this.t < 0.5 || r.atk > 0 || r.spin > 0 || r.lift || r.duel || r.fin !== null || r.dodge > 0) return;
+    const w = WKEYS[r.wi], W = WEAPONS[w]; if (!this.pvp || this.t < 0.5 || r.atk > 0 || r.spin > 0 || r.lift || r.duel || r.fin !== null || r.dodge > 0) return;
     if (w === 'sword') { if (r.stam < W.stam) return; r.stam -= W.stam; r.stamD = 0.4; r.atk = W.cd; this.act({ k: 'swing', r: r.id }); return; }
     if (r.reload[w] > 0) return; r.atk = W.cd; if (--r.ammo[w] <= 0) { r.reload[w] = W.reload * r.S.reload; }
     const a = this.aimAt(r, back), q = v => Math.round(v * 100) / 100; this.act({ k: 'fire', r: r.id, w, x: q(r.x + Math.sin(a.h) * 1.6), y: q(r.y + 2), z: q(r.z + Math.cos(a.h) * 1.6), h: q(a.h), vy: q(clamp(a.vy, -30, 30)), d: q(W.dmg * r.S.gun), n: Math.floor(Math.random() * 1e6), e: r.id + 'f' + (++this.eid) });
@@ -106,11 +105,10 @@ Object.assign(G, {
         if (v.id === b.by || v.fin !== null || v.lifted) continue; const px = v.x - x0, pz = v.z - z0, l = Math.hypot(b.x - x0, b.z - z0) || 1, ux = (b.x - x0) / l, uz = (b.z - z0) / l, f = clamp(px * ux + pz * uz, 0, l); if (Math.hypot(px - ux * f, pz - uz * f) > 1.15 || Math.abs(b.y - v.y - 1.4) > 1.7) continue;
         if (v.owned) { if (v.inv > 0 && v.inv <= 0.22 && b.pel) v.inv = 0; if (this.damage(v, b.d, b.by)) gone = true; else if (!this.iframe(v)) gone = !(v.ghost > 0); } else if (!(v.ghost > 0) && !(v.flags & (F.ROLL | F.SLIDE))) gone = true; if (gone) break;
       }
-      const B = this.boss; if (!gone && B?.alive && Math.hypot(b.x - B.x, b.z - B.z) < B.R && b.y < B.y + 11) { gone = true; this.world.parts.burst(b.x, b.y, b.z, 4, 5, 0.4, 0.25, ['#8f1210', '#4a0808']); const r = this.racers.get(b.by); if (r?.owned) this.bossDamage(r, b.d); }
       if (gone) disposeTree(b.o); return !gone;
     });
     // cięcia szablą
-    this.swings = this.swings.filter(q => { q.t -= dt; if (q.t > 0) return true; const r = q.r; for (const v of this.mine()) if (v !== r && v.track === r.track && Math.hypot(v.x - r.x, v.z - r.z) < 4 && Math.abs(v.y - r.y) < 2.6) this.damage(v, WEAPONS.sword.dmg * r.S.sword, r.id); if (r.owned && this.boss?.alive && Math.hypot(this.boss.x - r.x, this.boss.z - r.z) < this.boss.R + 4.5) this.bossDamage(r, 46 * r.S.sword); return false; });
+    this.swings = this.swings.filter(q => { q.t -= dt; if (q.t > 0) return true; const r = q.r; for (const v of this.mine()) if (v !== r && v.track === r.track && Math.hypot(v.x - r.x, v.z - r.z) < 4 && Math.abs(v.y - r.y) < 2.6) this.damage(v, WEAPONS.sword.dmg * r.S.sword, r.id); return false; });
     this.updateZones(dt); this.updateDuels(); FloatText.update(dt); if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
   },
 
@@ -183,7 +181,6 @@ Object.assign(G, {
         break;
       case 'duel': this.startDuel(a, r); break;
       case 'draw': { const d = this.duels.get(a.id); if (d && isNum(a.ms) && !(r.id in d.draw)) { d.draw[r.id] = a.ms; if (a.ms < 9e4) Sfx.at('shot', r.x, r.z); } break; }
-      case 'bhit': this.onBossHit(a, r); break;
     }
   },
 

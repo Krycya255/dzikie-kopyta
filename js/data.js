@@ -45,12 +45,6 @@ const RARITY = [
   { name: 'Legendarny', color: '#f0a92e' },
 ];
 const CATALOG = {
-  body: [
-    { id: 'cowboy', name: 'Kowboj', rar: 0 }, { id: 'cowgirl', name: 'Kowbojka', rar: 0 },
-    { id: 'tomoe', name: 'Tomoe, samurajka', rar: 0 }, { id: 'sarnai', name: 'Sarnai, mongolska jeźdźczyni', rar: 0 },
-    { id: 'mei', name: 'Mei, mistrzyni szabli', rar: 0 }, { id: 'hana', name: 'Hana, koreańska strażniczka', rar: 0 },
-    { id: 'preacher', name: 'Wielebny', rar: 0 }, { id: 'undead', name: 'Nieumarły', rar: 0 },
-  ],
   skin: [
     { id: 'plain', name: 'Gładka', rar: 0 },
     { id: 'socks', name: 'Skarpetki', rar: 0 },
@@ -103,12 +97,12 @@ const CATALOG = {
     { id: 'train', name: 'Parowóz', rar: 4 },
   ],
 };
-const CAT_NAMES = { body: 'Jeździec', skin: 'Skóra', hat: 'Nakrycie głowy', fx: 'Efekt spod kopyt', horn: 'Klakson' };
+const CAT_NAMES = { skin: 'Skóra', hat: 'Nakrycie głowy', fx: 'Efekt spod kopyt', horn: 'Klakson' };
 const findItem = (cat, id) => CATALOG[cat].find(i => i.id === id);
 
 const DEFAULT_LOOK = {
   coat: '#9a5a2c', mane: '#2d1a10', saddle: '#a8322a', rider: '#2f6f8f',
-  body: 'cowboy', skin: 'plain', hat: 'none', fx: 'dust', horn: 'neigh', fat: 1, leg: 1, head: 1,
+  skin: 'plain', hat: 'none', fx: 'dust', horn: 'neigh', fat: 1, leg: 1, head: 1,
 };
 
 /** Czyści wygląd, także ten przysłany przez sieć, żeby zły wpis nie zepsuł gry. */
@@ -116,20 +110,20 @@ function cleanLook(l) {
   const o = { ...DEFAULT_LOOK };
   if (!l || typeof l !== 'object') return o;
   for (const k of ['coat', 'mane', 'saddle', 'rider']) if (/^#[0-9a-f]{6}$/i.test(l[k])) o[k] = l[k];
-  for (const k of ['body', 'skin', 'hat', 'fx', 'horn']) if (findItem(k, l[k])) o[k] = l[k];
+  for (const k of ['skin', 'hat', 'fx', 'horn']) if (findItem(k, l[k])) o[k] = l[k];
   if (isNum(l.fat)) o.fat = clamp(l.fat, 0.7, 1.7);
   if (isNum(l.leg)) o.leg = clamp(l.leg, 0.6, 1.5);
   if (isNum(l.head)) o.head = clamp(l.head, 0.7, 1.9);
   return o;
 }
-const cleanName = n => (String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14)) || 'Kowboj';
+const cleanName = n => (String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14)) || 'Koń';
 
 function randomLook() {
   const coats = ['#9a5a2c', '#5b3420', '#c98f4e', '#e8dcc6', '#2b2422', '#8d8a86', '#b5482a', '#d9b27a'];
   const cols = ['#a8322a', '#2f6f8f', '#d9a02b', '#4d7a3a', '#6b3f7d', '#e6e0d2', '#22252b'];
   return cleanLook({
     coat: pick(coats), mane: pick(['#2d1a10', '#e8dcc6', '#120d0b', '#7a4a22']), saddle: pick(cols), rider: pick(cols),
-    body: pick(CATALOG.body).id, skin: pick(['plain', 'plain', 'socks', 'patch', 'dapple', 'cow', 'zebra', 'tiger', 'skeleton']),
+    skin: pick(['plain', 'plain', 'socks', 'patch', 'dapple', 'cow', 'zebra', 'tiger', 'skeleton']),
     hat: pick(CATALOG.hat).id, fx: pick(['dust', 'dust', 'leaves', 'bubbles', 'fire']), horn: 'neigh',
     fat: rand(0.85, 1.4), leg: rand(0.8, 1.2), head: rand(0.85, 1.4),
   });
@@ -154,7 +148,7 @@ const RELICS = {
   fingers: { icon: '🤞', name: 'Szybkie palce', stat: 'reload', cap: 0.6, k: 0.16, rar: 2, text: 'szybsze przeładowanie' },
   eye: { icon: '👁️', name: 'Oko Przedwiecznego', stat: 'eye', cap: 1.5, k: 0.3, rar: 4, text: 'turbo po perfekcyjnym uniku (s)', abs: true },
   totem: { icon: '🗿', name: 'Totem drugiej szansy', stat: 'stun', cap: 0.6, k: 0.3, rar: 4, text: 'krótsze ogłuszenia' },
-  heart: { icon: '🖤', name: 'Serce koszmaru', stat: 'boss', cap: 1.5, k: 0.3, rar: 4, text: 'obrażenia zadawane bossom' },
+  heart: { icon: '🖤', name: 'Serce koszmaru', stat: 'all', cap: 0.5, k: 0.08, rar: 4, text: 'obrażenia każdą bronią' },
 };
 const relicBonus = (id, n) => { const r = RELICS[id]; return n > 0 ? r.cap * (1 - 1 / (1 + r.k * n)) : 0; };
 function cleanRel(o) { const out = {}; if (o && typeof o === 'object') for (const id in RELICS) if (isNum(o[id]) && o[id] > 0) out[id] = Math.min(999, Math.floor(o[id])); return out; }
@@ -173,7 +167,7 @@ const Profile = {
       if (typeof d.sound === 'boolean') this.sound = d.sound;
       if (d.quality === 'low') this.quality = 'low';
     } catch { /* uszkodzony zapis: startujemy od nowa */ }
-    if (!this.name) this.name = 'Kowboj' + Math.floor(rand(10, 99));
+    if (!this.name) this.name = 'Kopytko' + Math.floor(rand(10, 99));
   },
   save() {
     const { name, coins, look, own, rel, spins, dry, races, wins, sound, quality } = this;

@@ -8,9 +8,9 @@ function el(tag, props = {}, ...kids) { const e = document.createElement(tag); f
 const HUD = {
   acc: 0,
   start() {
-    $('#hud').hidden = false; $('#hToasts').replaceChildren(); $('#hChips').replaceChildren(); $('#hCount').textContent = ''; $('#hPrompt').className = ''; $('#hEvent').className = ''; $('#hWrong').style.visibility = 'hidden'; this.acc = 1; for (const s of ['#hPerfect', '#hDied', '#hMark']) $(s).className = ''; $('#hLog').replaceChildren(); $('#hBoss').hidden = true;
+    $('#hud').hidden = false; $('#hToasts').replaceChildren(); $('#hChips').replaceChildren(); $('#hCount').textContent = ''; $('#hPrompt').className = ''; $('#hEvent').className = ''; $('#hWrong').style.visibility = 'hidden'; this.acc = 1; for (const s of ['#hPerfect', '#hDied', '#hMark']) $(s).className = ''; $('#hLog').replaceChildren();
     const me = G.my(), C = me && CLASSES[me.cls]; $('#hClass').hidden = !C; if (C) { $('#hClass').replaceChildren(el('small', { textContent: 'Twoja klasa' }), el('b', { textContent: `${C.icon} ${C.name}` }), el('p', { textContent: `R: ${C.ab}. ${C.abText}` }), el('p', { className: 'note', textContent: C.pas })); $('#hName').textContent = C.name; $('#hAbility i').textContent = C.icon; }
-    $('#hWeapon').hidden = !G.pvp && !G.bosses;
+    $('#hWeapon').hidden = !G.pvp;
     const T = G.world.track, x0 = Math.min(...T.x), x1 = Math.max(...T.x), z0 = Math.min(...T.z), z1 = Math.max(...T.z), s = 170 / Math.max(x1 - x0, z1 - z0);
     // mapa jest odbita w poziomie, żeby skręt w prawo był skrętem w prawo
     this.mp = (x, z) => [100 - (x - (x0 + x1) / 2) * s, 100 - (z - (z0 + z1) / 2) * s];
@@ -24,8 +24,8 @@ const HUD = {
   style(label, v, combo) { const d = el('div', { textContent: `${label} +${v}${combo > 1 ? ' ×' + combo : ''}` }), b = $('#hLog'); b.prepend(d); while (b.children.length > 4) b.lastChild.remove(); setTimeout(() => d.remove(), 2600); },
   marker() { const e = $('#hMark'); e.className = ''; void e.offsetWidth; e.className = 'on'; },
   died() { this.pop($('#hDied'), 'NIE ŻYJESZ'); $('#hDied').style.color = ''; },
-  felled(n) { this.pop($('#hDied'), 'KOSZMAR POKONANY'); $('#hDied').style.color = '#e8c869'; this.toast(n + ' pada'); },
-  boss(B) { $('#hBoss').hidden = false; $('#hBoss b').textContent = B.name; this.lag = 1; },
+
+
   width(s, k) { $(s).style.transform = `scaleX(${clamp(k, 0, 1).toFixed(3)})`; },
   set(s, t) { const e = $(s); if (e.textContent !== String(t)) e.textContent = t; },
   update(dt) {
@@ -33,7 +33,7 @@ const HUD = {
     this.set('#hPlace b', o.indexOf(me) + 1); this.set('#hPlace span', '/' + n); this.set('#hLap', `Okrążenie ${G.lapShown}/${G.laps}`); this.set('#hTime', fmtTime(Math.max(0, me.fin ?? G.t))); this.set('#hCoins b', me.coins);
     $('#hClass').hidden = G.t > 1.5; this.width('.hp i', me.hp / me.maxHp); this.width('.hp em', this.hpLag = me.hp > (this.hpLag ?? 0) * me.maxHp ? me.hp / me.maxHp : lerp(this.hpLag, me.hp / me.maxHp, 0.12)); this.width('.st i', me.stam / 100); this.width('.bar.hus i', me.hus);
     const w = WKEYS[me.wi], W = WEAPONS[w]; this.set('#hWeapon span', W.icon); this.set('#hWeapon b', W.name); this.set('#hWeapon small', W.mag ? (me.reload[w] > 0 ? 'Przeładowanie…' : '●'.repeat(Math.max(0, me.ammo[w])) + '○'.repeat(W.mag - Math.max(0, me.ammo[w]))) : 'Zużywa wytrzymałość'); this.set('#hAbility span', me.cd > 0 ? Math.ceil(me.cd) : ''); $('#hAbility').className = me.cd > 0 ? '' : 'ready';
-    const B = G.boss; if (!B) $('#hBoss').hidden = true; else { this.width('#hBoss i', B.hp / B.max); this.width('#hBoss em', this.lag = lerp(this.lag, B.hp / B.max, 0.1)); } this.set('#hStyle > b', G.style ? G.rank() : '');
+    this.set('#hStyle > b', G.style ? G.rank() : '');
     this.set('#hItem span', me.roll > 0 ? pick(Object.values(ITEMS)).icon : me.item ? ITEMS[me.item].icon : ''); $('#hItem').style.opacity = me.item || me.roll > 0 ? 1 : 0.45;
     $('#hWrong').style.visibility = me.wrong > 0.8 ? 'visible' : 'hidden'; this.set('#hChips', G.events.map(e => e.D.icon).join(' '));
     const key = o.map(r => r.id).join(); if (key !== this.bk) { this.bk = key; $('#hBoard').replaceChildren(...o.map((r, i) => el('li', { textContent: `${i + 1}. ${r.name}`, className: r === me ? 'me' : '' }))); }
@@ -68,7 +68,7 @@ const UI = {
     $('#tabs').replaceChildren(...Object.entries(tabs).map(([k, n]) => el('button', { textContent: n, className: k === this.tab ? 'on' : '', onclick: () => { this.tab = k; this.preview = null; Sfx.play('click'); this.drawStable(); Stage.refresh(); } })));
     const B = $('#tabBody'), L = Profile.look, set = (k, v) => { L[k] = v; Profile.save(); Lobby.lookChanged(); Stage.refresh(); }; B.replaceChildren();
     if (this.tab === 'colors') {
-      const P = { coat: ['Sierść', ['#9a5a2c', '#5b3420', '#e8dcc6', '#2b2422', '#c98f4e']], mane: ['Grzywa i ogon', ['#2d1a10', '#e8dcc6', '#c23b26', '#ffc938', '#5fd0ff']], saddle: ['Siodło', ['#a8322a', '#2f6f8f', '#4d7a3a', '#d9a02b', '#22252b']], rider: ['Koszula jeźdźca', ['#2f6f8f', '#c23b26', '#4d7a3a', '#d9a02b', '#6b3f7d']] };
+      const P = { coat: ['Sierść', ['#9a5a2c', '#5b3420', '#e8dcc6', '#2b2422', '#c98f4e']], mane: ['Grzywa i ogon', ['#2d1a10', '#e8dcc6', '#c23b26', '#ffc938', '#5fd0ff']], saddle: ['Siodło', ['#a8322a', '#2f6f8f', '#4d7a3a', '#d9a02b', '#22252b']], rider: ['Czaprak', ['#2f6f8f', '#c23b26', '#4d7a3a', '#d9a02b', '#6b3f7d']] };
       for (const k in P) { const inp = el('input', { type: 'color', value: L[k], ariaLabel: P[k][0] + ', własny kolor', oninput: () => set(k, inp.value) }); B.append(el('div', { className: 'color' }, el('span', { textContent: P[k][0] }), ...P[k][1].map(c => el('button', { style: 'background:' + c, title: c, ariaLabel: `${P[k][0]} ${c}`, onclick: () => { inp.value = c; set(k, c); } })), inp)); }
       B.append(el('p', { className: 'note', textContent: 'Kolor sierści widać na skórach: gładka, skarpetki, łaciata i jabłkowita.' }));
     } else if (this.tab === 'shape') {
@@ -80,7 +80,7 @@ const UI = {
       if (this.preview?.[c]) B.append(el('p', { className: 'note', textContent: 'To tylko podgląd. Ten przedmiot możesz wylosować w kasynie.' }));
     }
   },
-  randomLook() { const o = c => pick(CATALOG[c].filter(i => Profile.has(c, i.id))).id, r = randomLook(); Object.assign(Profile.look, r, { body: o('body'), skin: o('skin'), hat: o('hat'), fx: o('fx'), horn: o('horn') }); Profile.save(); Lobby.lookChanged(); this.preview = null; this.drawStable(); Stage.refresh(); },
+  randomLook() { const o = c => pick(CATALOG[c].filter(i => Profile.has(c, i.id))).id, r = randomLook(); Object.assign(Profile.look, r, { skin: o('skin'), hat: o('hat'), fx: o('fx'), horn: o('horn') }); Profile.save(); Lobby.lookChanged(); this.preview = null; this.drawStable(); Stage.refresh(); },
 
   // ----- automat -----
   roll() {
@@ -93,7 +93,7 @@ const UI = {
     const o = this.roll(); let syms, res = {};
     if (o.pair) { const a = pick(SYMS); let b; do b = pick(SYMS); while (b === a); syms = [a, a, b].sort(() => Math.random() - 0.5); res.coins = 40 + Math.floor(Math.random() * 5) * 10; }
     else if (o.none) { syms = SYMS.slice().sort(() => Math.random() - 0.5).slice(0, 3); }
-    else { syms = [o.sym, o.sym, o.sym]; if (!o.rar) res.coins = 1000; else { const pool = Object.keys(CATALOG).filter(c => c !== 'body').flatMap(c => CATALOG[c].filter(i => i.rar === o.rar).map(i => ({ c, i }))); const w = pick(pool); res.item = w; if (Profile.has(w.c, w.i.id)) { res.dup = true; res.coins = REFUND[o.rar]; } else Profile.own[w.c].push(w.i.id); } }
+    else { syms = [o.sym, o.sym, o.sym]; if (!o.rar) res.coins = 1000; else { const pool = Object.keys(CATALOG).flatMap(c => CATALOG[c].filter(i => i.rar === o.rar).map(i => ({ c, i }))); const w = pick(pool); res.item = w; if (Profile.has(w.c, w.i.id)) { res.dup = true; res.coins = REFUND[o.rar]; } else Profile.own[w.c].push(w.i.id); } }
     Profile.dry = o.rar ? 0 : Profile.dry + 1; const before = Profile.coins; Profile.coins += res.coins || 0; Profile.save(); this.refresh(); $('#coins').textContent = before;
     const W = $('#win'); W.className = ''; W.replaceChildren(); this.preview = null;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -136,7 +136,7 @@ const UI = {
     const on = !!Net.code, H = Net.isHost, S = Lobby.set, P = Lobby.players; $('#lobbyTitle').textContent = on ? 'Pokój' : 'Wyścig solo'; $('#invite').hidden = !on; $('#roomCode').textContent = Net.code;
     const bots = Math.min(S.bots, MAX_PLAYERS - P.length); $('#players').replaceChildren(...Array.from({ length: MAX_PLAYERS }, (_, i) => { const p = P[i]; if (p) return el('li', {}, el('i', { style: 'background:' + cleanLook(p.look).rider }), cleanName(p.name), el('small', { textContent: p.id === Net.id ? 'Ty' : p.id === 'p0' ? 'gospodarz' : '' })); return el('li', { className: 'free', textContent: i < P.length + bots ? 'Bot' : 'Wolne miejsce' }); }));
     $('#maps').replaceChildren(...[...MAPS, { id: 'random', name: 'Losowa', desc: 'Niech los zdecyduje' }].map(m => el('button', { type: 'button', className: S.map === m.id ? 'on' : '', onclick: () => { Sfx.play('click'); Lobby.change({ map: m.id }); } }, m.name, el('small', { textContent: m.desc }))));
-    $('#optLaps').value = S.laps; $('#optChaos').value = S.chaos; $('#optBots').value = S.bots; $('#optTest').checked = S.test; $('#optPvp').checked = S.pvp; $('#optBosses').checked = S.bosses; $('#optRelics').checked = S.relics; $('#settings').disabled = !H; $('#btnStart').hidden = !H; $('#waitHost').hidden = H; $('#waitHost').textContent = Lobby.racing ? 'Wyścig trwa. Wystartujesz w następnym.' : 'Gospodarz wybiera mapę i startuje wyścig.';
+    $('#optLaps').value = S.laps; $('#optChaos').value = S.chaos; $('#optBots').value = S.bots; $('#optTest').checked = S.test; $('#optPvp').checked = S.pvp; $('#optRelics').checked = S.relics; $('#settings').disabled = !H; $('#btnStart').hidden = !H; $('#waitHost').hidden = H; $('#waitHost').textContent = Lobby.racing ? 'Wyścig trwa. Wystartujesz w następnym.' : 'Gospodarz wybiera mapę i startuje wyścig.';
   },
 
   // ----- okienka -----

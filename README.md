@@ -1,6 +1,6 @@
 # Dzikie Kopyta 🐴
 
-Wyścigi koni na przeklętym Dzikim Zachodzie, do 8 graczy: walka, uniki, klasy, bossowie i chaotyczne zdarzenia.
+Wyścigi koni na przeklętym Dzikim Zachodzie, do 8 graczy: walka, uniki, klasy i chaotyczne zdarzenia. Bez jeźdźców, ścigają się same konie: szablę trzymają w zębach, a rewolwery mają przy siodle.
 
 ## [▶ ZAGRAJ](https://krycya255.github.io/dzikie-kopyta/)
 
@@ -38,9 +38,8 @@ Działa też pad (opis w grze). Gaz wciśnięty tuż przed „GO!” daje lepszy
 - **Uniki.** Czerwony pierścień wokół konia zaciska się tuż przed trafieniem. Dobrze wymierzony unik chroni przed ciosem i daje turbo.
 - **8 klas**, losowanych na starcie. Każda ma własną umiejętność i premię.
 - **Pojedynki.** Czekaj na sygnał, potem strzelaj. Przegrany leci do tyłu, wygrany dostaje turbo.
-- **3 bossowie:** Sędzia Popiołów, Ta, Która Śni pod Saloonem i Wielebny Bestia.
-- **15 zdarzeń**, między innymi UFO, tornado, pociąg widmo, bizony, burza piaskowa i wyrwa do piekła.
-- **Relikty ze skrzyń** wzmacniają gracza na stałe. Gospodarz może je wyłączyć w pokoju, tak samo jak walkę i bossów.
+- **15 zdarzeń**, między innymi UFO (gdy światło zbieleje, zrób unik, a nie porwie Cię), tornado, pociąg widmo, bizony, burza piaskowa i wyrwa do piekła.
+- **Relikty ze skrzyń** wzmacniają gracza na stałe. Gospodarz może je wyłączyć w pokoju, tak samo jak walkę.
 
 ## Rozwijanie gry
 
@@ -49,11 +48,11 @@ Zwykły JavaScript, bez kompilacji. Aby uruchomić grę lokalnie, pobierz repozy
 | Plik | Co zawiera |
 | --- | --- |
 | `js/events.js` | zdarzenia; na górze pliku jest opis, jak dodać nowe |
-| `js/bosses.js` | bossowie i nowsze zdarzenia |
+
 | `js/combat.js` | broń, klasy, uniki, pojedynki, styl |
-| `js/data.js` | jeźdźcy, skiny, czapki, efekty, klaksony i relikty |
+| `js/data.js` | skiny, czapki, efekty, klaksony i relikty |
 | `js/gfx.js` | materiały, niebo i efekty graficzne |
-| `js/horse.js` | wygląd koni, jeźdźców, czapek i efektów |
+| `js/horse.js` | wygląd koni, ich broni, czapek i efektów |
 | `js/track.js` | mapy (`MAPS`) i dekoracje |
 | `js/game.js` | fizyka, przedmioty, boty, przebieg wyścigu |
 | `js/net.js` | połączenia między graczami (WebRTC przez PeerJS) |

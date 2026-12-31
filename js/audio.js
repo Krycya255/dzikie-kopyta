@@ -31,7 +31,7 @@ const Sfx = {
     const c = this.ctx; if (!c || !this.song || c.state !== 'running') { if (c) this.next = c.currentTime + 0.1; return; }
     if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.15) {
-      const S = this.song === 'race' ? RACE_SONG : this.song === 'boss' ? BOSS_SONG : MENU_SONG, i = this.step % (S.bass.length * 8), at = this.next - c.currentTime, st = 60 / S.bpm / 4, hz = n => 440 * Math.pow(2, (n - 69) / 12); this.v = 1;
+      const S = this.song === 'race' ? RACE_SONG : MENU_SONG, i = this.step % (S.bass.length * 8), at = this.next - c.currentTime, st = 60 / S.bpm / 4, hz = n => 440 * Math.pow(2, (n - 69) / 12); this.v = 1;
       const root = S.bass[Math.floor(i / 8)], b = i % 8;
       if (b === 0 || b === 4) this.tone(hz(root + (b ? 7 : 0)), hz(root + (b ? 7 : 0)), 0.22, 'triangle', 0.5, at, this.music);
       if (b === 2 || b === 6 || (S.fast && b % 2 === 1)) for (const k of S.minor ? [12, 15, 19] : [12, 16, 19]) this.tone(hz(root + k), hz(root + k), 0.07, 'sawtooth', b % 2 ? 0.03 : 0.08, at, this.music);
@@ -45,16 +45,12 @@ const RACE_SONG = {
   mel: [69, 0, 0, 72, 0, 0, 76, 0, 74, 0, 72, 0, 69, 0, 0, 0, 67, 0, 0, 71, 0, 0, 74, 0, 72, 0, 71, 0, 67, 0, 0, 0, 65, 0, 0, 69, 0, 0, 72, 0, 71, 0, 69, 0, 65, 0, 0, 0, 64, 0, 68, 0, 71, 0, 74, 0, 72, 71, 68, 0, 64, 0, 0, 0,
     81, 0, 0, 79, 0, 76, 0, 0, 72, 0, 74, 0, 76, 0, 0, 0, 79, 0, 0, 76, 0, 72, 0, 0, 74, 0, 71, 0, 67, 0, 0, 0, 69, 0, 72, 0, 77, 0, 76, 0, 74, 0, 71, 0, 74, 0, 0, 0, 72, 0, 71, 0, 69, 0, 0, 0, 69, 0, 0, 0, 0, 0, 0, 0],
 };
-const BOSS_SONG = {
-  bpm: 152, fast: true, minor: true, lead: 'sawtooth', bass: [38, 38, 39, 38, 38, 38, 44, 43, 38, 38, 39, 41, 34, 34, 33, 33],
-  mel: [62, 0, 62, 0, 63, 0, 62, 0, 68, 0, 0, 0, 67, 0, 0, 0, 63, 0, 63, 0, 65, 0, 63, 0, 62, 0, 0, 0, 0, 0, 0, 0, 62, 0, 62, 0, 65, 0, 68, 0, 74, 0, 0, 73, 0, 0, 70, 0, 68, 0, 67, 0, 68, 0, 67, 0, 63, 0, 62, 0, 61, 0, 0, 0,
-    74, 0, 0, 0, 75, 0, 0, 0, 74, 0, 70, 0, 68, 0, 0, 0, 72, 0, 0, 0, 70, 0, 68, 0, 67, 0, 63, 0, 65, 0, 0, 0, 70, 0, 0, 0, 69, 0, 0, 0, 68, 0, 0, 0, 67, 0, 0, 0, 61, 0, 64, 0, 67, 0, 70, 0, 73, 0, 70, 0, 67, 0, 64, 0],
-};
 const MENU_SONG = {
   bpm: 84, fast: false, minor: true, lead: 'sine', bass: [38, 38, 41, 36, 38, 38, 33, 38],
   mel: [74, 0, 0, 0, 77, 0, 81, 0, 79, 0, 77, 0, 74, 0, 0, 0, 77, 0, 0, 0, 76, 0, 72, 0, 76, 0, 0, 0, 0, 0, 0, 0, 74, 0, 0, 0, 77, 0, 81, 0, 86, 0, 84, 0, 81, 0, 0, 0, 79, 0, 77, 0, 76, 0, 73, 0, 74, 0, 0, 0, 0, 0, 0, 0],
 };
 const SOUNDS = {
+  dodgeNow: s => { s.tone(880, 880, 0.1, 'square', 0.3); s.tone(1320, 1320, 0.22, 'square', 0.35, 0.1); },
   dodge: s => { s.noise(0.24, 700, 2, 0.4, 0, 'bandpass', 2400); s.noise(0.12, 300, 1, 0.3, 0.2); },
   perfect: s => { s.tone(1319, 1319, 0.1, 'sine', 0.3); s.tone(1976, 1976, 0.4, 'sine', 0.26, 0.07); },
   hit: s => { s.noise(0.12, 1800, 1, 0.5, 0, 'lowpass', 200); s.tone(170, 60, 0.12, 'sine', 0.4); },

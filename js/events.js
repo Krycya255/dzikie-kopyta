@@ -9,16 +9,17 @@
 //
 // Trafienia sprawdzaj tylko dla G.mine() (moje konie i boty gospodarza), np. G.hurt(r, 'spin').
 // Rodzaje trafień: 'spin' (bączek), 'blast' (wybuch), 'twist' (tornado), 'trip' (potknięcie), 'shot', 'burn'.
-// Test: w lobby zaznacz "Tryb testowy" i podczas wyścigu wciśnij T. Bossowie i reszta zdarzeń są w bosses.js.
+// Test: w lobby zaznacz "Tryb testowy" i podczas wyścigu wciśnij T.
 'use strict';
 
 const r1 = v => Math.round(v * 10) / 10;
 /** Losowy koń, z lekką przewagą dla tych na czele. */
 function pickRacer(C, bias = 0.5) { const l = C.order; return l[Math.floor(Math.pow(Math.random(), 1 + bias) * l.length)]; }
 
+const UFO_CUE = 2.3; // sekunda, w której pada sygnał uniku przed porwaniem
 const EVENTS = {
   ufo: {
-    name: 'Porwanie przez UFO', icon: '🛸', hint: 'Uciekaj ze światła!', dur: 17,
+    name: 'Porwanie przez UFO', icon: '🛸', hint: 'Zrób unik (C), gdy światło zbieleje!', dur: 17,
     plan: C => ({ ids: [0, 1, 2].map(() => pickRacer(C).id) }),
     start(ev) {
       const g = new GB(), l = new GB();
@@ -42,10 +43,17 @@ const EVENTS = {
       ev.beam.visible = ok && u > 1; ev.beam.material.opacity = hot || r?.lifted ? 0.2 : 0.08 + Math.sin(L * 22) * 0.03;
       ev.ring.material.color.set(hot ? '#ff5f5f' : '#8dffc4');
       if (Math.floor(L * 2.5) !== ev.beep && ok) { ev.beep = Math.floor(L * 2.5); Sfx.at('ufo', ev.x, ev.z); }
-      // jedno szarpnięcie po ostrzeżeniu: wtedy trzeba być w uniku albo poza kręgiem
-      if (ok && u > 2.4 && ev.w !== seg) { ev.w = seg; for (const h of G.mine()) if (Math.hypot(h.x - ev.x, h.z - ev.z) < 6) G.threat(h, 0.6); }
+      // Sygnał uniku: od UFO_CUE do porwania (3 s) każdy świeżo zaczęty przewrót lub wślizg ratuje, więc zdąży też wolniejszy refleks.
+      const me = G.my(), near = h => h.track === G.world.track && Math.hypot(h.x - ev.x, h.z - ev.z) < 6, cue = ok && u >= UFO_CUE && u < 3;
+      if (ok && u > 0.9 && u < UFO_CUE && r === me && ev.aim !== seg) { ev.aim = seg; G.prompt('UFO CIĘ NAMIERZA!'); Sfx.play('ufo'); }
+      if (cue && ev.w !== seg) { ev.w = seg; ev.saved = new Set(); ev.early = new Set(G.mine().filter(h => h.dodge > 0).map(h => h.id)); }
+      if (cue) { ev.beam.material.opacity = 0.22 + 0.08 * Math.sin(L * 14); ev.beam.material.color.set('#ffffff'); ev.ring.material.color.set('#ffffff'); } else ev.beam.material.color.set(hot ? '#ff8f8f' : '#8dffc4');
+      if (cue) for (const h of G.mine()) {
+        if (h.dodge <= 0) ev.early.delete(h.id); else if (!ev.early.has(h.id) && h.dodgeK !== 'trick') ev.saved.add(h.id);
+        if (near(h) && !ev.saved.has(h.id) && !(ev.told ??= new Set()).has(h.id + seg)) { ev.told.add(h.id + seg); G.threat(h, 3 - u); if (h === me && !G.safe(h)) { h.threat.go = true; h.stam = Math.max(h.stam, 40); G.prompt('UNIK! (C)'); $('#hPrompt').classList.add('now'); Sfx.play('dodgeNow'); } }
+      }
       if (ok && u >= 3 && ev.done !== seg) { ev.done = seg; Sfx.at('boost', ev.x, ev.z); for (const h of G.mine()) if (h.track === G.world.track && !G.safe(h) && Math.hypot(h.x - ev.x, h.z - ev.z) < 3.6) {
-        if (G.iframe(h)) { G.onPerfect(h); continue; }
+        if (ev.saved?.has(h.id) || G.iframe(h)) { G.onPerfect(h); continue; }
         h.lift = { t: 0, d: 2.3, s0: h.progress, s1: h.progress + rand(-45, 85), lat: h.lat }; Sfx.at('neigh', h.x, h.z); G.act({ k: 'say', r: h.id, m: 'porwanie przez UFO' });
       } }
     },
@@ -225,3 +233,78 @@ const EVENTS = {
     },
   },
 };
+
+Object.assign(EVENTS, {
+  noon: {
+    name: 'Samo południe', icon: '🕛', hint: 'Wszyscy pojedynkują się naraz. Czekaj na sygnał!', dur: 9,
+    plan: C => { const o = C.order.map(r => r.id), p = []; for (let i = 0; i + 1 < o.length; i += 2) p.push([o[i + 1], o[i]]); return { p, sig: r1(rand(1.4, 3.6)) }; },
+    start(ev) { ev.p.p.forEach(([a, b], i) => { const r = G.racers.get(a), v = G.racers.get(b); if (r && v && G.canDuel(r) && G.canDuel(v)) G.startDuel({ tg: b, id: 'n' + ev.id + '-' + i, at: ev.t0 + 1, sig: ev.p.sig }, r); }); },
+    update() {},
+  },
+  stampede: {
+    name: 'Bizony pod prąd', icon: '🐂', hint: 'Znajdź lukę w stadzie!', dur: 15,
+    plan: C => ({ w: [0, 1, 2].map(i => [r1(0.6 + i * 3.6), r1(C.order[0].progress + C.order[0].speed * i * 3.6 + 125), r1(rand(-0.62, 0.62) * C.track.hw)]) }),
+    start(ev) {
+      const g = new GB(), c = ['#3d2a1e', '#4d3626', '#33231a'];
+      g.add(loft([[-1.5, 1.1, 0.35, 0.4], [-0.7, 1.25, 0.6, 0.65], [0.2, 1.5, 0.75, 0.9], [0.9, 1.45, 0.6, 0.75], [1.35, 1.2, 0.35, 0.45]], 12, 4), (x, y, z) => pick2(c, x, y, z)); g.rock(0.52, '#241812', 0, 1.05, 1.55, [0.9, 1.1, 1], 3);
+      for (const s of [-1, 1]) { g.cone(0.1, 0.5, 6, '#e6dcc0', s * 0.52, 1.5, 1.5, 0, 0, -s * 0.5); g.ico(0.06, '#ff5a2a', s * 0.3, 1.2, 1.95); for (const z of [-0.95, 0.85]) g.cyl(0.13, 0.1, 1, 7, '#241812', s * 0.38, 0.45, z); }
+      const geo = g.geo(1), T = G.world.track, rd = rng(ev.seed); ev.b = [];
+      for (const [t, s, gap] of ev.p.w) for (let row = 0; row < 2; row++) for (let lat = -T.hw - 1; lat <= T.hw + 1; lat += 2.3) { const l = lat + rd() * 0.7; if (Math.abs(l - gap) < 3) continue; const o = new THREE.Mesh(geo, MATH); o.castShadow = true; o.visible = false; ev.group.add(o); ev.b.push({ t, s: s + row * 5 + rd() * 2, lat: l, o, ph: rd() * 6 }); }
+      Sfx.play('rumble');
+    },
+    update(ev, L) {
+      const T = G.world.track; let near = null;
+      for (const b of ev.b) {
+        const u = L - b.t; b.o.visible = u > 0 && u < 9; if (!b.o.visible) continue; b.now = b.s - u * 17; const p = T.at(b.now, b.lat), k = L * 11 + b.ph; near = p;
+        b.o.position.set(p.x, p.y + Math.abs(Math.sin(k)) * 0.35, p.z); b.o.rotation.set(Math.sin(k) * 0.12, p.h + Math.PI, 0); if (Math.random() < 0.2) G.world.parts.emit(p.x, p.y + 0.3, p.z, rand(-1, 1), 2, rand(-1, 1), 0.8, 0.6, pick(G.world.map.road));
+        for (const h of G.mine()) if (h.track === T && h.alt < 1.7 && Math.hypot(h.x - p.x, h.z - p.z) < 1.7) G.hurt(h, 'spin', 'spotkanie ze stadem bizonów');
+      }
+      if (near && Math.floor(L * 1.5) !== ev.n) { ev.n = Math.floor(L * 1.5); Sfx.at('rumble', near.x, near.z); G.shakeAt(near.x, near.z, 0.4); }
+    },
+  },
+  train: {
+    name: 'Pociąg widmo', icon: '🚂', hint: 'Nie wjeżdżaj na czerwone tory!', dur: 17,
+    plan: C => ({ c: [0, 1, 2, 3].map(i => { const t = 1.6 + i * 3.4, r = pickRacer(C, 0); return [r1(t), r1(r.progress + r.speed * (t + 1.9) + rand(-6, 16)), Math.random() < 0.5 ? -1 : 1]; }) }),
+    start(ev) {
+      const g = new GB(), l = new GB(), c = '#2b3138', c2 = '#454e58';
+      g.cyl(1.05, 1.05, 4.4, 16, c, 0, 1.9, 1.6, Math.PI / 2); g.cyl(0.35, 0.3, 1.1, 12, c2, 0, 3.3, 3); g.cyl(0.55, 0.36, 0.4, 12, c2, 0, 3.95, 3); g.box(2.3, 2.6, 2, c2, 0, 2.3, -1.6); g.box(2.7, 0.18, 2.5, c, 0, 3.65, -1.6); g.cone(1.2, 1.5, 4, '#6e2b22', 0, 0.75, 4.4, 1.1, Math.PI / 4);
+      for (let k = 1; k <= 3; k++) { const z = -1.4 - k * 5.4; g.box(2.4, 2.4, 4.8, k % 2 ? '#4d2a2a' : '#2f4046', 0, 2, z); g.box(2.6, 0.2, 5, c, 0, 3.3, z); for (const s of [-1, 1]) for (let j = -1; j <= 1; j++) l.box(0.06, 0.8, 0.9, '#7dffd2', s * 1.21, 2.3, z + j * 1.5); }
+      for (let z = 3; z > -20; z -= 1.8) for (const s of [-1, 1]) g.cyl(0.55, 0.55, 0.2, 14, c2, s * 1.05, 0.55, z, 0, 0, Math.PI / 2); l.ico(0.4, '#d8fff0', 0, 2, 3.95, 1, 1);
+      const a = g.geo(0.7), b = l.geo(), T = G.world.track, st = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); ev.geos = [a, b, st];
+      ev.c = ev.p.c.map(([t, s, d]) => { const p = T.at(s, 0), o = new THREE.Group(); o.add(new THREE.Mesh(a, METAL), new THREE.Mesh(b, GLOW)); o.visible = false; const z = new THREE.Mesh(st, new THREE.MeshBasicMaterial({ color: '#ff2a12', transparent: true, depthWrite: false })); z.scale.set((T.hw + 6) * 2, 1, 4); z.position.set(p.x, p.y + 0.2, p.z); z.rotation.y = p.h; z.visible = false; ev.group.add(o, z); return { t, s, d, p, o, z, bell: 0 }; });
+    },
+    update(ev, L) {
+      const T = G.world.track; for (const c of ev.c) {
+        const u = L - c.t; c.z.visible = u > 0 && u < 2.9; c.o.visible = u > 0.9 && u < 4.2; if (!c.z.visible && !c.o.visible) continue; c.z.material.opacity = 0.35 + 0.3 * Math.sin(L * 14); if (u > c.bell * 0.3 && c.bell < 6) { c.bell++; Sfx.at('bell2', c.p.x, c.p.z); } if (!c.horn && u > 0.9) { c.horn = 1; Sfx.at('train', c.p.x, c.p.z); }
+        const head = c.d * (58 - (u - 0.9) * 48), hx = Math.cos(c.p.h), hz = -Math.sin(c.p.h); c.o.position.set(c.p.x + hx * head, c.p.y, c.p.z + hz * head); c.o.rotation.y = Math.atan2(-hx * c.d, -hz * c.d); if (c.o.visible) G.world.parts.emit(c.o.position.x, c.p.y + 4.4, c.o.position.z, rand(-1, 1), 4, rand(-1, 1), 1, 0.9, pick(['#9fb8b4', '#5f7370']));
+        for (const h of G.mine()) { if (h.track !== T) continue; const ds = G.gap(h.progress, c.s), lt = h.lat * c.d, a = head * c.d - 4.5, b = a + 24.5; if (c.o.visible && Math.abs(ds) < 1.9 && lt > a && lt < b && h.alt < 3.6) G.hurt(h, 'blast', 'potrącenie przez pociąg widmo'); }
+      }
+    },
+    end(ev) { ev.geos.forEach(g => g.dispose()); },
+  },
+  moon: {
+    name: 'Księżycowa grawitacja', icon: '🌕', hint: 'Skacz, szybuj i rób salta', dur: 15, plan: () => ({}), start() {}, update(ev, L) { G.lowG = L < 14 ? 0.36 : 1; }, end() { G.lowG = 1; },
+  },
+  gold: {
+    name: 'Gorączka złota', icon: '💰', hint: 'Zbieraj monety!', dur: 17,
+    plan: C => { const o = C.order, a = o[o.length - 1].progress + 40, b = o[0].progress + 420; return { c: Array.from({ length: 60 }, () => [r1(rand(a, b)), r1(rand(-0.9, 0.9) * C.track.hw)]) }; },
+    start(ev) { const g = new GB(); g.cyl(0.6, 0.6, 0.14, 18, '#ffc938', 0, 0, 0, Math.PI / 2); g.cyl(0.4, 0.4, 0.17, 18, '#e09f16', 0, 0, 0, Math.PI / 2); ev.geo = g.geo(0.6); ev.c = ev.p.c.map(([s, lat], i) => { const o = new THREE.Mesh(ev.geo, METAL); ev.group.add(o); return { ...G.world.track.at(s, lat), o, d: (i % 12) * 0.12 }; }); Sfx.play('win'); },
+    update(ev, L) { const me = G.my(); for (const c of ev.c) { if (c.got) continue; c.o.position.set(c.x, c.y + 0.95 + Math.max(0, 1 - (L - c.d)) ** 2 * 40, c.z); c.o.rotation.y = L * 3 + c.d; c.o.visible = L < 16.5; if (me && me.track === G.world.track && L > c.d + 1 && me.alt < 2 && Math.hypot(me.x - c.x, me.z - c.z) < 1.6 + me.S.magnet) { c.got = true; c.o.visible = false; me.coins++; Sfx.play('coin'); } } },
+    end(ev) { ev.geo.dispose(); },
+  },
+  storm: {
+    name: 'Burza piaskowa', icon: '⚡', hint: 'Piorun uderza tam, gdzie świeci krąg', dur: 17,
+    plan: C => ({ z: Array.from({ length: 22 }, (_, i) => { const t = 1.5 + i * 0.62, r = pickRacer(C, 0); return [r1(t), r1(r.progress + r.speed * (t + 1.4) + rand(-3, 12)), r1(clamp(r.lat + rand(-4, 4), -C.track.hw, C.track.hw))]; }) }),
+    start(ev) { ev.i = 0; ev.bolts = []; Sfx.play('wind'); },
+    update(ev, L, dt) {
+      G.world.dust = smooth(0, 2, L) * (1 - smooth(14.5, 17, L)); const me = G.my(), W = G.world; if (me) for (let k = 0; k < 3; k++) W.parts.emit(me.x + rand(-16, 16), me.y + rand(0, 6), me.z + rand(-16, 16), 16, rand(-1, 1), 7, 0.7, 0.16, pick(W.map.road)); if (Math.floor(L) !== ev.w) { ev.w = Math.floor(L); Sfx.play('wind', 0.5); }
+      while (ev.i < ev.p.z.length && ev.p.z[ev.i][0] <= L) { const [, s, lat] = ev.p.z[ev.i++]; G.addZone({ s, lat, hw: 2.7, hl: 2.7, d: 1.4, dmg: 30, round: true }, 'storm', 'storm'); ev.bolts.push({ at: L + 1.4, ...W.track.at(s, lat) }); }
+      ev.bolts = ev.bolts.filter(b => { if (L < b.at) return true; if (!b.o) { const g = new GB(); let x = 0, z = 0; for (let y = 0; y < 60; y += 5) { const nx = rand(-3, 3) * (y / 60 + 0.3), nz = rand(-3, 3) * (y / 60 + 0.3); g.box(0.28, 5.4, 0.28, '#dfeaff', (x + nx) / 2, y + 2.5, (z + nz) / 2, Math.atan2(nz - z, 5), 0, -Math.atan2(nx - x, 5)); x = nx; z = nz; } b.o = new THREE.Mesh(g.geo(), GLOW); b.o.position.set(b.x, b.y, b.z); ev.group.add(b.o); } b.o.visible = Math.random() < 0.7; if (L > b.at + 0.28) { b.o.removeFromParent(); b.o.geometry.dispose(); return false; } return true; });
+    },
+    end() { G.world.dust = 0; },
+  },
+  blood: {
+    name: 'Krwawy księżyc', icon: '🩸', hint: 'Broń rani prawie dwa razy mocniej', dur: 20, plan: () => ({}), start() { G.moon = true; Sfx.play('ghost'); }, update() {}, end() { G.moon = false; },
+  },
+});
+const EVENT_KEYS = Object.keys(EVENTS);
